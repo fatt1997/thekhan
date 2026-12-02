@@ -593,6 +593,14 @@ $('btnSettings').onclick = () => {
   show('settings');
 };
 $('btnSetBack').onclick = () => { show('home'); renderHome(); };
+const APP_VERSION = '2026120202';
+$('appVersion').textContent = 'เวอร์ชัน ' + APP_VERSION + (navigator.vibrate ? ' · สั่นแบบ Android' : ' · สั่นแบบ iPhone');
+// ปุ่มทดสอบ: สั่นตรงๆ ภายใน click ของปุ่ม
+$('btnTestHaptic').onclick = () => {
+  if (navigator.vibrate) navigator.vibrate(200);
+  else { iosTick(); setTimeout(iosTick, 150); }
+  toast('ส่งคำสั่งสั่นแล้ว');
+};
 $('optVibrate').onchange = e => { data.opts.vibrate = e.target.checked; save('cfg'); };
 $('optAuto').onchange = e => { data.opts.auto = e.target.checked; save('cfg'); };
 $('btnAddSession').onclick = async () => {
