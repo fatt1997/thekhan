@@ -316,7 +316,32 @@ function ask({ title, text = '', input = false, area = false, value = '', ok = '
     $('mCancel').onclick = () => done(input || area ? null : false);
   });
 }
-function buzz(ms) { if (data.opts.vibrate && navigator.vibrate) navigator.vibrate(ms); }
+/* สั่น: Android ใช้ navigator.vibrate ได้เลย
+   iPhone ไม่รองรับ vibrate แต่ iOS 18 ขึ้นไปจะสั่นเบาๆ เมื่อสวิตช์ (input switch) ถูกกด
+   จึงซ่อนสวิตช์ไว้แล้วกดผ่าน label ทุกครั้งที่ต้องการให้สั่น */
+let hapticLabel = null;
+function iosTick() {
+  if (!hapticLabel) {
+    const id = 'zikr-haptic';
+    const inp = document.createElement('input');
+    inp.type = 'checkbox'; inp.id = id; inp.setAttribute('switch', '');
+    hapticLabel = document.createElement('label');
+    hapticLabel.htmlFor = id;
+    const box = document.createElement('div');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+    box.append(inp, hapticLabel);
+    document.body.appendChild(box);
+  }
+  hapticLabel.click();
+}
+function buzz(pattern) {
+  if (!data.opts.vibrate) return;
+  if (navigator.vibrate) { navigator.vibrate(pattern); return; }
+  // iPhone: ครั้งเดียวต่อการแตะ ครบรอบสั่น 2 ครั้ง
+  iosTick();
+  if (Array.isArray(pattern)) setTimeout(iosTick, 140);
+}
 
 /* ---------- หน้าแรก ---------- */
 function renderHome() {
