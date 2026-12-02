@@ -317,30 +317,32 @@ function ask({ title, text = '', input = false, area = false, value = '', ok = '
   });
 }
 /* สั่น: Android ใช้ navigator.vibrate ได้เลย
-   iPhone ไม่รองรับ vibrate แต่ iOS 18 ขึ้นไปจะสั่นเบาๆ เมื่อสวิตช์ (input switch) ถูกกด
-   จึงซ่อนสวิตช์ไว้แล้วกดผ่าน label ทุกครั้งที่ต้องการให้สั่น */
-let hapticLabel = null;
+   iPhone ไม่มี vibrate แต่ iOS 18 ขึ้นไปจะสั่นเมื่อสวิตช์ (input switch) ถูกกด
+   Safari ยอมให้สั่นเฉพาะตอนอยู่ใน event "click" ที่มาจากนิ้วจริง
+   จึงจำไว้ก่อนว่าต้องสั่นกี่ที แล้วไปสั่นจริงตอน click ของพื้นที่นับ */
 function iosTick() {
-  if (!hapticLabel) {
-    const id = 'zikr-haptic';
-    const inp = document.createElement('input');
-    inp.type = 'checkbox'; inp.id = id; inp.setAttribute('switch', '');
-    hapticLabel = document.createElement('label');
-    hapticLabel.htmlFor = id;
-    const box = document.createElement('div');
-    box.setAttribute('aria-hidden', 'true');
-    box.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-    box.append(inp, hapticLabel);
-    document.body.appendChild(box);
-  }
-  hapticLabel.click();
+  const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.display = 'none';
+  const inp = document.createElement('input');
+  inp.type = 'checkbox';
+  inp.setAttribute('switch', '');
+  label.appendChild(inp);
+  document.head.appendChild(label);
+  label.click();
+  label.remove();
 }
+let hapticPending = 0;
 function buzz(pattern) {
   if (!data.opts.vibrate) return;
   if (navigator.vibrate) { navigator.vibrate(pattern); return; }
-  // iPhone: ครั้งเดียวต่อการแตะ ครบรอบสั่น 2 ครั้ง
+  hapticPending = Array.isArray(pattern) ? 2 : 1;   // ครบรอบสั่น 2 ที
+}
+function flushHaptic() {
+  const n = hapticPending; hapticPending = 0;
+  if (!n) return;
   iosTick();
-  if (Array.isArray(pattern)) setTimeout(iosTick, 140);
+  if (n > 1) setTimeout(iosTick, 150);
 }
 
 /* ---------- หน้าแรก ---------- */
@@ -486,6 +488,7 @@ function goPrev() { if (cur.i > 0) slideTo(cur.i - 1, 1); }
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? goNext() : goPrev();
   };
   st.addEventListener('pointerup', end);
+  st.addEventListener('click', flushHaptic);   // iPhone สั่นได้เฉพาะใน click
   st.addEventListener('pointercancel', () => { down = false; $('slide').style.transform = ''; });
   // คีย์บอร์ด (ใช้บนคอม): เว้นวรรค = นับ, ลูกศร = เปลี่ยนบท
   document.addEventListener('keydown', e => {
