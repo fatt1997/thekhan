@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026120201">
+<link rel="stylesheet" href="style.css?v=2026120202">
 </head>
 <body>
 
@@ -122,13 +122,15 @@
         <button class="pill wide ghost" id="btnGSignOut">ออกจากระบบ</button>
       </div>
     </div>
-    <label class="row-toggle"><span>สั่นเมื่อแตะนับ</span><input type="checkbox" id="optVibrate"></label>
+    <label class="row-toggle"><span>สั่นเมื่อแตะนับ</span><input type="checkbox" switch id="optVibrate"></label>
+    <button class="pill wide" id="btnTestHaptic">ทดสอบการสั่น</button>
     <label class="row-toggle"><span>ไปบทถัดไปอัตโนมัติเมื่อครบ</span><input type="checkbox" id="optAuto"></label>
     <button class="pill wide" id="btnAddSession">+ เพิ่มหมวด</button>
     <button class="pill wide ghost" id="btnResetToday">ล้างการนับของวันนี้</button>
     <button class="pill wide ghost" id="btnExport">สำรองข้อมูล (คัดลอก)</button>
     <button class="pill wide ghost" id="btnImport">นำเข้าข้อมูล</button>
     <p class="muted small">การนับจะเริ่มใหม่ทุกวันเอง</p>
+    <p class="muted small" id="appVersion"></p>
   </div>
 </section>
 
@@ -150,6 +152,6 @@
 </div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="app.js?v=2026120201"></script>
+<script src="app.js?v=2026120202"></script>
 </body>
 </html>
