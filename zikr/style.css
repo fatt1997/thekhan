@@ -125,3 +125,4 @@ input,textarea{font:inherit}
 .g-box .pill.ok{background:var(--accent);color:#000}
 .g-box .pill.ghost{background:transparent}
 #syncNote.tap{color:#0a84ff;cursor:pointer}
+.row-toggle input[switch]{width:auto;height:auto}
