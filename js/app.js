@@ -16,10 +16,10 @@ function renderLogin(message = "") {
   loginScreen.innerHTML = `
     <div class="login">
       <div class="login-mark" aria-hidden="true">
-        <svg viewBox="0 0 48 48"><rect x="8" y="4" width="32" height="40" rx="3" fill="currentColor" opacity=".12"/>
-        <path d="M26 4h9v26l-4.5-3.4L26 30z" fill="currentColor"/></svg>
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4h24a2 2 0 0 1 2 2v36a2 2 0 0 1-2 2H11z"/><path d="M15 4v40"/><path d="M26 4v15l2.5-2.4L31 19V4"/></svg>
       </div>
-      <h1>ที่คั่น</h1>
+      <h1>หนังสือ</h1>
       <p>อ่าน PDF และคั่นหน้าที่อ่านถึง ไฟล์และบุ๊กมาร์กเก็บใน Google Drive ของคุณเอง</p>
       <button class="btn btn-primary" id="login-btn">ล็อกอินด้วย Google</button>
       <p class="login-note" id="login-note">${message}</p>
