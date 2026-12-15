@@ -7,7 +7,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ qada.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'qada-data-v1';
-const APP_VERSION = '2026121504';
+const APP_VERSION = '2026121505';
 
 const PRAYERS = [
   { k: 'fajr', name: 'ศุบฮิ' },
@@ -438,4 +438,15 @@ renderHome();
 setStatus();
 renderAccount();
 gsync.init();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// มีเวอร์ชันใหม่: ตัวช่วยใหม่เข้ามาคุมหน้าแล้ว โหลดหน้าใหม่ 1 ครั้งให้เห็นของใหม่ทันที
+if ('serviceWorker' in navigator) {
+  const hadSW = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || reloaded || !$('modal').classList.contains('hidden')) return;
+    reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }))
+    .catch(() => {});
+}
