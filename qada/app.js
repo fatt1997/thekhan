@@ -7,7 +7,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ qada.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'qada-data-v1';
-const APP_VERSION = '2026121502';
+const APP_VERSION = '2026121503';
 
 const PRAYERS = [
   { k: 'fajr', name: 'ศุบฮิ' },
@@ -289,8 +289,8 @@ function renderHome() {
         <div class="bar"><i style="width:${w}%"></i></div>
       </div>
       <div class="p-btns">
-        <button class="plus" data-a="plus" aria-label="ชด${p.name}แล้ว 1 ครั้ง">${l === 0 ? '✓' : '+1'}</button>
-        <button class="undo" data-a="undo" ${d > 0 ? '' : 'disabled'}>ย้อนกลับ</button>
+        <button class="undo" data-a="undo" ${d > 0 ? '' : 'disabled'}>↶ ย้อนกลับ</button>
+        <button class="plus" data-a="plus" aria-label="ชด${p.name}แล้ว 1 ครั้ง">${l === 0 ? '✓ ครบแล้ว' : '+1'}</button>
       </div>
     </div>`;
   }).join('');
@@ -314,6 +314,10 @@ $('prayerList').addEventListener('click', async e => {
     if (nb) { nb.classList.add('bump'); setTimeout(() => nb.classList.remove('bump'), 100); }
     toast(finished ? `${NAME[k]} ครบแล้ว อัลฮัมดุลิลลาฮ์` : `${NAME[k]} +1 · เหลือ ${fmt(leftOf(k))}`);
   } else {
+    if (Math.min(doneOf(k), data.targets[k]) <= 0) return;
+    const d0 = Math.min(doneOf(k), data.targets[k]);
+    if (!await ask({ title: `ย้อนกลับ${NAME[k]} 1 ครั้ง?`,
+      text: `ชดแล้ว ${fmt(d0)} → ${fmt(d0 - 1)} ครั้ง`, ok: 'ย้อนกลับ', danger: true })) return;
     if (Math.min(doneOf(k), data.targets[k]) <= 0) return;
     data.log.push({ id: uid(), p: k, d: -1, t: Date.now() });
     save(); renderHome(); toast(`ย้อนกลับ ${NAME[k]} 1 ครั้ง`);
