@@ -51,7 +51,8 @@ input,textarea{font:inherit}
 .prayer-list{display:flex;flex-direction:column;gap:10px}
 .p-card{display:flex;flex-direction:column;gap:12px;background:var(--btn);border-radius:20px;padding:16px}
 .p-info{min-width:0}
-.p-name{font-size:18px;font-weight:600}
+.p-name{font-size:18px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline}
+.p-pct{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 .p-left{font-size:30px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:2px}
 .p-left small{font-size:14px;font-weight:400;color:var(--muted);margin-left:4px}
 .p-sub{font-size:13px;color:var(--muted);margin-top:2px}

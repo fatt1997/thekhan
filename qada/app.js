@@ -7,7 +7,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ qada.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'qada-data-v1';
-const APP_VERSION = '2026121503';
+const APP_VERSION = '2026121504';
 
 const PRAYERS = [
   { k: 'fajr', name: 'ศุบฮิ' },
@@ -58,6 +58,7 @@ const leftOf = k => Math.max(0, data.targets[k] - doneOf(k));
 const totalTarget = () => PRAYERS.reduce((s, p) => s + data.targets[p.k], 0);
 const totalDone = () => PRAYERS.reduce((s, p) => s + Math.max(0, Math.min(doneOf(p.k), data.targets[p.k])), 0);
 const hasTargets = () => totalTarget() > 0;
+const pctOf = (d, t) => t ? Math.floor(d / t * 1000) / 10 : 0;
 
 /* รวมข้อมูลสองชุด: สมุดเอาทุกรายการ (ไม่ซ้ำ id), จำนวนที่ขาดเอาชุดที่แก้ล่าสุด */
 function merge(a, b) {
@@ -269,7 +270,7 @@ function renderHome() {
   $('prayerList').classList.toggle('hidden', !has);
   if (!has) return;
 
-  const T = totalTarget(), D = totalDone(), L = T - D, pct = T ? Math.floor(D / T * 1000) / 10 : 0;
+  const T = totalTarget(), D = totalDone(), L = T - D, pct = pctOf(D, T);
   const today = dayKey(Date.now());
   const todayN = data.log.reduce((s, x) => dayKey(x.t) === today ? s + x.d : s, 0);
   $('summary').classList.toggle('done', L === 0);
@@ -283,7 +284,7 @@ function renderHome() {
     const t = data.targets[p.k], d = Math.max(0, Math.min(doneOf(p.k), t)), l = t - d, w = t ? d / t * 100 : 0;
     return `<div class="p-card ${l === 0 ? 'done' : ''}" data-k="${p.k}">
       <div class="p-info">
-        <div class="p-name">${p.name}</div>
+        <div class="p-name">${p.name}<span class="p-pct">${pctOf(d, t)}%</span></div>
         <div class="p-left">${l === 0 ? 'ครบแล้ว ✓' : fmt(l) + '<small>เหลือ</small>'}</div>
         <div class="p-sub">ชดแล้ว ${fmt(d)} / ${fmt(t)}</div>
         <div class="bar"><i style="width:${w}%"></i></div>
@@ -372,7 +373,7 @@ function renderStats() {
 
   $('statPrayers').innerHTML = PRAYERS.map(p => {
     const t = data.targets[p.k], d = Math.max(0, Math.min(doneOf(p.k), t));
-    return `<div class="sp-row"><div class="top"><b>${p.name}</b><span>${fmt(d)} / ${fmt(t)}</span></div>
+    return `<div class="sp-row"><div class="top"><b>${p.name}</b><span>${fmt(d)} / ${fmt(t)} · ${pctOf(d, t)}%</span></div>
       <div class="bar"><i style="width:${t ? d / t * 100 : 0}%"></i></div></div>`;
   }).join('');
 
