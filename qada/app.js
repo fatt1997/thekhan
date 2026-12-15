@@ -7,7 +7,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ qada.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'qada-data-v1';
-const APP_VERSION = '2026121501';
+const APP_VERSION = '2026121502';
 
 const PRAYERS = [
   { k: 'fajr', name: 'ศุบฮิ' },
@@ -296,11 +296,15 @@ function renderHome() {
   }).join('');
 }
 
-$('prayerList').addEventListener('click', e => {
+$('prayerList').addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const k = b.closest('.p-card').dataset.k;
   if (b.dataset.a === 'plus') {
     if (leftOf(k) === 0) { toast(`${NAME[k]} ครบแล้ว`); return; }
+    // การ์ดยืนยันก่อนบันทึก กันกดพลาด
+    if (!await ask({ title: `ชด${NAME[k]}แล้ว 1 ครั้ง?`,
+      text: `เหลือ ${fmt(leftOf(k))} → ${fmt(leftOf(k) - 1)} ครั้ง`, ok: 'ยืนยัน' })) return;
+    if (leftOf(k) === 0) return;
     data.log.push({ id: uid(), p: k, d: 1, t: Date.now() });
     save();
     const finished = leftOf(k) === 0;

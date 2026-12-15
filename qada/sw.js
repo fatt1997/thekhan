@@ -1,5 +1,5 @@
-const C = 'qada-v1';
-const FILES = ['./', 'index.html', 'style.css?v=2026121501', 'app.js?v=2026121501', 'manifest.json', 'icons/icon-192.png'];
+const C = 'qada-v2';
+const FILES = ['./', 'index.html', 'style.css?v=2026121502', 'app.js?v=2026121502', 'manifest.json', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))));
