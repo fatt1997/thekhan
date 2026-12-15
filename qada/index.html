@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>บันทึกละหมาดกอฎอ</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="กอฎอ">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2026121501">
+</head>
+<body>
+
+<!-- หน้าหลัก -->
+<section id="home" class="screen active">
+  <header class="home-head">
+    <div>
+      <h1>กอฎอ</h1>
+      <p id="today" class="muted"></p>
+      <p id="syncNote" class="muted small"></p>
+    </div>
+    <div class="head-btns">
+      <button class="round" id="btnStats" aria-label="สถิติ">
+        <svg viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="3" width="4" height="17" rx="1"/></svg>
+      </button>
+      <button class="round" id="btnSettings" aria-label="ตั้งค่า">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="scroll">
+    <div id="summary" class="summary"></div>
+    <div id="prayerList" class="prayer-list"></div>
+    <div id="empty" class="empty hidden">
+      <p>ยังไม่ได้ตั้งจำนวนที่ขาด</p>
+      <button class="pill ok" id="btnFirstSetup">ตั้งจำนวนที่ขาด</button>
+    </div>
+  </div>
+</section>
+
+<!-- ตั้งจำนวนที่ขาด -->
+<section id="setup" class="screen light-screen">
+  <header class="ed-head">
+    <button class="link" id="btnSetupCancel">ยกเลิก</button>
+    <h2>จำนวนที่ขาด</h2>
+    <button class="link strong" id="btnSetupSave">บันทึก</button>
+  </header>
+  <div class="ed-body">
+    <p class="muted small">ใส่จำนวนครั้งที่ขาดทั้งหมดของแต่ละเวลา (นับรวมที่ชดไปแล้วในแอปด้วย)</p>
+    <div id="setupList"></div>
+  </div>
+</section>
+
+<!-- สถิติ -->
+<section id="stats" class="screen light-screen">
+  <header class="ed-head">
+    <button class="link" id="btnStatsBack">กลับ</button>
+    <h2>สถิติ</h2>
+    <span style="width:56px"></span>
+  </header>
+  <div class="ed-body">
+    <div id="statGrid" class="stat-grid"></div>
+    <h3 class="sec">แต่ละเวลา</h3>
+    <div id="statPrayers"></div>
+    <h3 class="sec">ประวัติ</h3>
+    <div id="history"></div>
+  </div>
+</section>
+
+<!-- ตั้งค่า -->
+<section id="settings" class="screen light-screen">
+  <header class="ed-head">
+    <button class="link" id="btnSetBack">กลับ</button>
+    <h2>ตั้งค่า</h2>
+    <span style="width:56px"></span>
+  </header>
+  <div class="ed-body">
+    <div id="gAccount" class="g-box">
+      <div id="gSignedOut">
+        <p class="g-title">บันทึกใน Google Drive</p>
+        <p class="muted small">เข้าสู่ระบบด้วยบัญชี Google แล้วจำนวนที่ขาดและทุกครั้งที่กดจะเก็บใน Drive ของคุณ เปิดเครื่องไหนก็เห็นชุดเดียวกัน</p>
+        <button class="pill wide ok" id="btnGSignIn">เข้าสู่ระบบด้วย Google</button>
+      </div>
+      <div id="gSignedIn" hidden>
+        <p class="g-title">Google Drive</p>
+        <p class="muted small" id="gEmail"></p>
+        <button class="pill wide" id="btnGSync">ซิงก์ตอนนี้</button>
+        <button class="pill wide ghost" id="btnGSignOut">ออกจากระบบ</button>
+      </div>
+    </div>
+    <button class="pill wide" id="btnEditTargets">แก้จำนวนที่ขาด</button>
+    <label class="row-toggle"><span>สั่นเมื่อกด</span><input type="checkbox" switch id="optVibrate"></label>
+    <button class="pill wide ghost" id="btnExport">สำรองข้อมูล (คัดลอก)</button>
+    <button class="pill wide ghost" id="btnImport">นำเข้าข้อมูล</button>
+    <p class="muted small" id="appVersion"></p>
+  </div>
+</section>
+
+<div id="toast" class="toast hidden"></div>
+
+<!-- กล่องถาม/กรอกข้อความ -->
+<div id="modal" class="sheet modal hidden">
+  <div class="sheet-bg"></div>
+  <div class="modal-card">
+    <h3 id="mTitle"></h3>
+    <p id="mText" class="muted"></p>
+    <textarea id="mArea" rows="6"></textarea>
+    <div class="modal-btns">
+      <button class="pill ghost" id="mCancel">ยกเลิก</button>
+      <button class="pill ok" id="mOk">ตกลง</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js?v=2026121501"></script>
+</body>
+</html>
