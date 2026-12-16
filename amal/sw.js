@@ -1,5 +1,5 @@
-const C = 'amal-v1';
-const FILES = ['./', 'index.html', 'style.css?v=2026121601', 'app.js?v=2026121601', 'manifest.json', 'icons/icon-192.png'];
+const C = 'amal-v2';
+const FILES = ['./', 'index.html', 'style.css?v=2026121701', 'app.js?v=2026121701', 'manifest.json', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))));

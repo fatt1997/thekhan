@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026121601">
+<link rel="stylesheet" href="style.css?v=2026121701">
 </head>
 <body>
 
@@ -95,7 +95,7 @@
   </div>
 </section>
 
-<!-- สถิติ -->
+<!-- สถิติ: ภาพรวม -->
 <section id="stats" class="screen">
   <header class="ed-head">
     <button class="link" id="btnStatsBack">กลับ</button>
@@ -103,12 +103,38 @@
     <span style="width:56px"></span>
   </header>
   <div class="ed-body">
-    <div id="statGrid" class="stat-grid"></div>
-    <h3 class="sec">5 สัปดาห์ล่าสุด</h3>
-    <div id="calendar" class="cal"></div>
-    <div class="cal-legend muted small"><span>น้อย</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>ครบ</span></div>
+    <div class="period" data-period></div>
+    <div id="stSummary"></div>
+    <div id="stChart" class="chart-box"></div>
+    <h3 class="sec">แยกตามประเภท</h3>
+    <div id="stCats"></div>
+    <div id="stTotalsWrap">
+      <h3 class="sec">ยอดรวม</h3>
+      <div id="stTotals"></div>
+    </div>
     <h3 class="sec">แต่ละอาม้าล</h3>
-    <div id="statItems"></div>
+    <div id="stItems"></div>
+  </div>
+</section>
+
+<!-- สถิติ: รายละเอียดอาม้าลเดียว -->
+<section id="detail" class="screen">
+  <header class="ed-head">
+    <button class="link" id="btnDetailBack">กลับ</button>
+    <h2 id="dtTitle"></h2>
+    <span style="width:56px"></span>
+  </header>
+  <div class="ed-body">
+    <p id="dtInfo" class="muted small center"></p>
+    <div class="period" data-period></div>
+    <div id="dtSummary"></div>
+    <div id="dtChart" class="chart-box"></div>
+    <div id="dtTotalWrap">
+      <h3 class="sec">ยอดรวม</h3>
+      <div id="dtTotal"></div>
+    </div>
+    <h3 class="sec">ประวัติรายวัน</h3>
+    <div id="dtHistory"></div>
   </div>
 </section>
 
@@ -159,6 +185,6 @@
 </div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="app.js?v=2026121601"></script>
+<script src="app.js?v=2026121701"></script>
 </body>
 </html>
