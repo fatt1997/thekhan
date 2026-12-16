@@ -81,7 +81,7 @@ input,textarea{font:inherit}
 
 /* หน้ารอง */
 .ed-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.ed-head h2{margin:0;font-size:18px}
+.ed-head h2{margin:0;font-size:18px;flex:1;text-align:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
 .ed-body{overflow-y:auto;flex:1;padding-bottom:40px;-webkit-overflow-scrolling:touch}
 
 /* จัดการ */
@@ -179,3 +179,52 @@ input,textarea{font:inherit}
 .modal-card textarea{width:100%;background:#000;border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:12px;font-size:14px;margin-bottom:14px;resize:vertical}
 .modal-btns{display:flex;gap:10px}
 .modal-btns .pill{flex:1;min-height:52px}
+
+/* แตะเพื่อเปิดสถิติ */
+.summary{cursor:pointer}
+.summary:active{filter:brightness(1.15)}
+.summary .sub{display:flex;justify-content:space-between;gap:8px}
+.summary .sub .go{color:var(--blue);flex:none}
+button.cat-h{width:calc(100% - 8px);padding:6px 0;text-align:left}
+button.cat-h:active{opacity:.6}
+.a-info{cursor:pointer;margin:-4px;padding:4px;border-radius:12px}
+.a-info:active{background:rgba(255,255,255,.05)}
+
+/* กราฟเส้น */
+.lc{width:100%;display:block;overflow:visible}
+.lc .gl{stroke:#3a3a3c;stroke-width:.8}
+.lc .gl.base{stroke:#636366}
+.lc .ya{fill:#8e8e93;font-size:10px;text-anchor:end}
+.lc .xa{fill:#8e8e93;font-size:10.5px;text-anchor:middle}
+.lc .xa.now{fill:#fff;font-weight:700}
+.lc .goal{stroke:#ffd60a;stroke-width:1.2;stroke-dasharray:5 4;opacity:.8}
+.lc .goal-t{fill:#ffd60a;font-size:10px;text-anchor:end;opacity:.9}
+.legend{display:flex;flex-direction:column;gap:2px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.lg{display:flex;align-items:center;gap:10px;padding:8px 4px;text-align:left;border-radius:10px}
+.lg:active{background:var(--btn2)}
+.lg i{width:14px;height:4px;border-radius:2px;flex:none}
+.lg span{flex:1;min-width:0;font-size:14px}
+.lg b{font-variant-numeric:tabular-nums;font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.si-row .bar{height:5px;margin-top:8px}
+#stCal{margin-top:10px}
+
+/* กราฟเรดาร์ */
+.rc{width:100%;display:block;overflow:visible}
+.rc .rg{fill:none;stroke:#3a3a3c;stroke-width:1}
+.rc .r-cur{fill:rgba(48,209,88,.32);stroke:#30d158;stroke-width:2;stroke-linejoin:round}
+.rc .r-prev{fill:rgba(142,142,147,.15);stroke:#8e8e93;stroke-width:1.2;stroke-dasharray:4 3;stroke-linejoin:round}
+.rc .rl{fill:#fff;font-size:12.5px;font-weight:600;cursor:pointer}
+.rc .rv{fill:#30d158;font-size:12px;font-weight:700;cursor:pointer}
+.rc .up{fill:#30d158;font-size:10px}
+.rc .down{fill:#ff453a;font-size:10px}
+.r-key{display:flex;justify-content:center;gap:18px;margin-top:4px}
+.r-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.k-cur{background:rgba(48,209,88,.6);border:1.5px solid #30d158}
+.k-prev{background:rgba(142,142,147,.25);border:1.5px dashed #8e8e93}
+.rbar{padding:8px 4px}
+.rbar .top{display:flex;justify-content:space-between}
+.rbar .top span{color:var(--accent);font-weight:700}
+.rbar .bar{height:6px;margin-top:6px}
+.rbar .bar.prev{height:4px;margin-top:4px}
+.rbar .bar.prev i{background:#8e8e93}

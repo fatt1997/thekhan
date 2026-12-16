@@ -6,7 +6,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ amal.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'amal-data-v1';
-const APP_VERSION = '2026121701';
+const APP_VERSION = '2026121702';
 const DEFAULT_CATS = ['ละหมาด', 'ซิเกร์', 'อัลกุรอาน', 'อื่นๆ'];
 
 const $ = id => document.getElementById(id);
@@ -316,21 +316,23 @@ function renderHome() {
   $('summary').innerHTML = `
     <div class="big"><b>${doneN}<small> / ${its.length} อย่าง</small></b><span>${pctTxt(score)}%</span></div>
     <div class="bar"><i style="width:${score * 100}%"></i></div>
-    <div class="sub">${doneN === its.length ? 'ครบเป้าทุกอย่างแล้ว อัลฮัมดุลิลลาฮ์' : `ครบเป้าแล้ว ${doneN} อย่าง เหลืออีก ${its.length - doneN} อย่าง`}</div>`;
+    <div class="sub"><span>${doneN === its.length ? 'ครบเป้าทุกอย่างแล้ว อัลฮัมดุลิลลาฮ์' : `ครบเป้าแล้ว ${doneN} อย่าง เหลืออีก ${its.length - doneN} อย่าง`}</span><span class="go">สถิติ ›</span></div>`;
 
   $('itemList').innerHTML = catsInOrder(its).map(cat => {
     const list = its.filter(x => x.cat === cat);
     const cDone = list.filter(it => valOf(it.id, viewDay) >= it.target).length;
-    return `<div class="cat-h"><span>${esc(cat)}</span><span>${cDone}/${list.length}</span></div>` + list.map(it => {
+    return `<button class="cat-h tap" data-cat="${esc(cat)}"><span>${esc(cat)}</span><span>${cDone}/${list.length} ›</span></button>` + list.map(it => {
       const v = valOf(it.id, viewDay), done = v >= it.target, r = Math.min(1, v / it.target);
       const count = it.kind === 'check'
         ? (done ? '<b>ทำแล้ว ✓</b>' : 'ยังไม่ได้ทำ')
         : `<b>${fmt(v)}</b> / ${fmt(it.target)} ${esc(it.unit)}`;
       const plusLbl = it.kind === 'check' ? (done ? '✓ ทำแล้ว' : 'ทำแล้ว') : (done ? `+${fmt(it.step)} (ครบแล้ว)` : `+${fmt(it.step)}`);
       return `<div class="a-card ${done ? 'done' : ''}" data-id="${esc(it.id)}">
-        <div class="a-top"><div class="a-name">${esc(it.name)}</div><div class="a-pct">${pctTxt(r)}%</div></div>
-        <div class="a-count">${count}</div>
-        <div class="bar"><i style="width:${r * 100}%"></i></div>
+        <div class="a-info" data-open>
+          <div class="a-top"><div class="a-name">${esc(it.name)}</div><div class="a-pct">${pctTxt(r)}%</div></div>
+          <div class="a-count">${count}</div>
+          <div class="bar"><i style="width:${r * 100}%"></i></div>
+        </div>
         <div class="a-btns">
           <button class="undo" data-a="undo" ${v > 0 ? '' : 'disabled'}>↶ ย้อนกลับ</button>
           <button class="plus" data-a="plus">${plusLbl}</button>
@@ -341,6 +343,11 @@ function renderHome() {
 }
 
 $('itemList').addEventListener('click', async e => {
+  // แตะหัวข้อประเภท = กราฟของประเภท, แตะตัวการ์ด (ไม่ใช่ปุ่ม) = กราฟของอาม้าลนั้น
+  const ch = e.target.closest('[data-cat]');
+  if (ch) return openStats({ type: 'cat', cat: ch.dataset.cat });
+  const info = e.target.closest('[data-open]');
+  if (info) return openStats({ type: 'item', id: info.closest('.a-card').dataset.id });
   const b = e.target.closest('[data-a]'); if (!b) return;
   const it = data.items.find(x => x.id === b.closest('.a-card').dataset.id); if (!it) return;
   const day = viewDay, v = valOf(it.id, day), unit = it.unit ? ' ' + it.unit : '';
@@ -454,190 +461,333 @@ $('btnDelete').onclick = async () => {
 };
 
 /* ---------- สถิติ ----------
-   เลือกดูเป็น สัปดาห์ (เริ่มวันเสาร์) / เดือน / ปี แล้วเลื่อนช่วงด้วยลูกศร
-   หน้าภาพรวมกับหน้ารายละเอียดใช้ช่วงเวลาชุดเดียวกัน */
+   หน้าเดียว 3 ระดับ: ภาพรวม (เส้นละประเภท + เรดาร์) → ประเภท (เส้นละอาม้าล) → อาม้าลเดียว (เส้นเดียว)
+   ช่วงเวลา: สัปดาห์ = 7 จุด (จุดละวัน เริ่มวันเสาร์), เดือน = จุดละสัปดาห์ (4–5 จุด), ปี = 12 จุด (จุดละเดือน) */
 const MODES = [['week', 'สัปดาห์'], ['month', 'เดือน'], ['year', 'ปี']];
-const WEEK_TH = ['ส', 'อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ'];                 // เริ่มวันเสาร์
+const WEEK_TH = ['ส', 'อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ'];
 const MONTH_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-let stMode = 'week', stAnchor = todayKey(), stItem = null;
+const COLORS = ['#30d158', '#0a84ff', '#ff9f0a', '#ff375f', '#bf5af2', '#64d2ff', '#ffd60a', '#ac8e68'];
+let stMode = 'week', stAnchor = todayKey(), stStack = [];
+const stScope = () => stStack[stStack.length - 1];
 
-// ช่วงวันที่ของช่วงที่เลือก
+/* --- ช่วงเวลา --- */
+const weekStart = k => addDays(k, -((keyToDate(k).getDay() + 1) % 7));
 function periodRange(mode = stMode, anchor = stAnchor) {
   const d = keyToDate(anchor);
-  if (mode === 'week') { const s = addDays(anchor, -((d.getDay() + 1) % 7)); return [s, addDays(s, 6)]; }
+  if (mode === 'week') { const s = weekStart(anchor); return [s, addDays(s, 6)]; }
   if (mode === 'month') return [dayKey(new Date(d.getFullYear(), d.getMonth(), 1)), dayKey(new Date(d.getFullYear(), d.getMonth() + 1, 0))];
   return [`${d.getFullYear()}-01-01`, `${d.getFullYear()}-12-31`];
 }
+function shiftAnchor(anchor, dir, mode = stMode) {
+  const d = keyToDate(anchor);
+  if (mode === 'week') return addDays(anchor, 7 * dir);
+  if (mode === 'month') return dayKey(new Date(d.getFullYear(), d.getMonth() + dir, 1));
+  return dayKey(new Date(d.getFullYear() + dir, 0, 1));
+}
 function periodLabel() {
   const [s, e] = periodRange(), sd = keyToDate(s), ed = keyToDate(e);
-  const by = y => y + 543;
-  if (stMode === 'year') return `ปี ${by(sd.getFullYear())}`;
+  if (stMode === 'year') return `ปี ${sd.getFullYear() + 543}`;
   if (stMode === 'month') return sd.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
   const sameM = sd.getMonth() === ed.getMonth();
-  return `${sd.getDate()}${sameM ? '' : ' ' + MONTH_TH[sd.getMonth()]} – ${ed.getDate()} ${MONTH_TH[ed.getMonth()]} ${String(by(ed.getFullYear())).slice(2)}`;
+  return `${sd.getDate()}${sameM ? '' : ' ' + MONTH_TH[sd.getMonth()]} – ${ed.getDate()} ${MONTH_TH[ed.getMonth()]} ${String(ed.getFullYear() + 543).slice(2)}`;
 }
-function shiftPeriod(dir) {
-  const d = keyToDate(stAnchor);
-  if (stMode === 'week') stAnchor = addDays(stAnchor, 7 * dir);
-  else if (stMode === 'month') stAnchor = dayKey(new Date(d.getFullYear(), d.getMonth() + dir, 1));
-  else stAnchor = dayKey(new Date(d.getFullYear() + dir, 0, 1));
-}
-// วันที่ใช้คิดสถิติ: อยู่ในช่วง ตั้งแต่วันแรกที่มีบันทึก ไม่เกินวันนี้
+// วันที่ใช้คิดสถิติ: ในช่วง, ตั้งแต่วันแรกที่มีบันทึก, ไม่เกินวันนี้
 function daysIn(s, e) {
   const out = [], start = firstDay(), today = todayKey();
   for (let d = s > start ? s : start; d <= e && d <= today; d = addDays(d, 1)) out.push(d);
   return out;
 }
+// จุดบนกราฟของช่วงที่เลือก
+function buckets() {
+  const [s, e] = periodRange(), today = todayKey();
+  if (stMode === 'week') return WEEK_TH.map((l, i) => { const d = addDays(s, i); return { l, s: d, e: d, now: d === today, go: 'd:' + d }; });
+  if (stMode === 'year') {
+    const y = keyToDate(s).getFullYear();
+    return MONTH_TH.map((l, m) => {
+      const ms = dayKey(new Date(y, m, 1)), me = dayKey(new Date(y, m + 1, 0));
+      return { l: l.slice(0, -1), s: ms, e: me, now: today >= ms && today <= me, go: 'm:' + ms };
+    });
+  }
+  // เดือน: ตัดเป็นสัปดาห์ (เสาร์–ศุกร์) เฉพาะวันในเดือน
+  const out = [];
+  for (let d = s; d <= e;) {
+    let we = addDays(weekStart(d), 6); if (we > e) we = e;
+    const a = keyToDate(d).getDate(), b = keyToDate(we).getDate();
+    out.push({ l: a === b ? `${a}` : `${a}–${b}`, s: d, e: we, now: today >= d && today <= we, go: 'w:' + d });
+    d = addDays(we, 1);
+  }
+  return out;
+}
+
+/* --- ค่าของวัน --- */
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-// ค่าของวัน: ภาพรวม = dayScore, อาม้าลเดียว = สัดส่วนที่ทำได้ (null = ยังไม่มีอาม้าลนี้ในวันนั้น)
-const itemScore = it => d => (it.created && d < dayKey(it.created)) ? null : ratioOf(it, d);
+const nn = a => a.filter(x => x !== null);
+const existsOn = (it, d) => !it.created || d >= dayKey(it.created);
+const itemScore = it => d => existsOn(it, d) ? ratioOf(it, d) : null;
+const catItems = cat => active().filter(x => x.cat === cat);
+const catScore = cat => d => mean(nn(catItems(cat).map(it => itemScore(it)(d))));
+const avgOver = (fn, days) => mean(nn(days.map(fn)));
 function longest(test) {
   let best = 0, run = 0;
-  for (let d = firstDay(), t = todayKey(); d <= t; d = addDays(d, 1)) { if (test(d)) { run++; if (run > best) best = run; } else run = 0; }
+  for (let d = firstDay(), t = todayKey(); d <= t; d = addDays(d, 1)) { if (test(d)) { if (++run > best) best = run; } else run = 0; }
   return best;
 }
 const lvOf = s => s === null || s === 0 ? 0 : s >= 1 ? 4 : s >= 0.67 ? 3 : s >= 0.34 ? 2 : 1;
 
-function periodHTML() {
-  const [, e] = periodRange();
-  return `<div class="seg">${MODES.map(([v, l]) => `<button data-mode="${v}" class="${v === stMode ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="p-nav"><button class="day-arrow" data-shift="-1" aria-label="ก่อนหน้า">‹</button>
-    <b>${periodLabel()}</b>
-    <button class="day-arrow" data-shift="1" aria-label="ถัดไป" ${e >= todayKey() ? 'disabled' : ''}>›</button></div>`;
+// ข้อมูลของขอบเขตที่เลือก: ชื่อ, ค่าต่อวัน, วันที่ "ครบ", เส้นกราฟ
+function scopeInfo(sc) {
+  if (sc.type === 'item') {
+    const it = data.items.find(x => x.id === sc.id && !x.del); if (!it) return null;
+    const unitMode = it.kind === 'count';
+    return {
+      title: it.name, it,
+      info: `${it.cat} · ${it.kind === 'check' ? 'ทำ / ไม่ทำ' : `เป้าวันละ ${fmt(it.target)} ${it.unit}`}`,
+      score: itemScore(it), met: d => valOf(it.id, d) >= it.target,
+      series: [{ name: it.name, color: COLORS[0], fn: unitMode ? (d => existsOn(it, d) ? valOf(it.id, d) : null) : itemScore(it), pctFn: itemScore(it) }],
+      unit: unitMode ? it.unit : null, target: unitMode ? it.target : null,
+      items: [it],
+    };
+  }
+  if (sc.type === 'cat') {
+    const list = catItems(sc.cat); if (!list.length) return null;
+    return {
+      title: sc.cat, info: `${list.length} อาม้าล`,
+      score: catScore(sc.cat),
+      met: d => { const l = list.filter(it => existsOn(it, d)); return l.length > 0 && l.every(it => valOf(it.id, d) >= it.target); },
+      series: list.map((it, i) => ({ name: it.name, color: COLORS[i % COLORS.length], fn: itemScore(it), id: it.id })),
+      items: list,
+    };
+  }
+  const cats = catsInOrder(active());
+  return {
+    title: 'ภาพรวม', info: `${cats.length} ประเภท · ${active().length} อาม้าล`,
+    score: dayScore, met: d => { const x = dayScore(d); return x !== null && x >= 1; },
+    series: cats.map((c, i) => ({ name: c, color: COLORS[i % COLORS.length], fn: catScore(c), cat: c })),
+    items: active(), cats,
+  };
 }
-document.querySelectorAll('[data-period]').forEach(el => el.addEventListener('click', e => {
-  const m = e.target.closest('[data-mode]'), sh = e.target.closest('[data-shift]');
-  if (m) { stMode = m.dataset.mode; stAnchor = todayKey(); }
-  else if (sh && !sh.disabled) shiftPeriod(Number(sh.dataset.shift));
-  else return;
-  renderStatsView();
-}));
 
-function summaryHTML(score, days, met, test) {
-  const avg = mean(days.map(score).filter(x => x !== null));
-  const counted = days.filter(d => score(d) !== null).length;
-  return `<div class="st-sum">
-    <div class="st-big"><b>${avg === null ? '–' : pctTxt(avg) + '%'}</b><span>เฉลี่ยช่วงนี้</span></div>
-    <div class="st-mini">
-      <div><b>${met}<small> / ${counted}</small></b><span>วันที่ครบ</span></div>
-      <div><b>${fmt(streak(test))}</b><span>ต่อเนื่องตอนนี้</span></div>
-      <div><b>${fmt(longest(test))}</b><span>ต่อเนื่องสูงสุด</span></div>
-    </div></div>`;
+/* --- กราฟเส้น (SVG) --- */
+// เส้นโค้งแบบ monotone: โค้งนุ่มแต่ไม่พุ่งเกินจุดจริง
+function smoothPath(pts) {
+  if (pts.length === 1) return '';
+  const n = pts.length, dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], h = a * a + b * b;
+    if (h > 9) { const k = 3 / Math.sqrt(h); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let p = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    p += ` C${(pts[i][0] + h).toFixed(1)},${(pts[i][1] + t[i] * h).toFixed(1)} ${(pts[i + 1][0] - h).toFixed(1)},${(pts[i + 1][1] - t[i + 1] * h).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
+  }
+  return p;
+}
+// ค่าสูงสุดของแกนตั้งที่แบ่ง 4 ช่องได้เลขกลมๆ (ช่องละ 1, 2, 2.5, 5 × 10ⁿ)
+const niceMax = v => {
+  if (v <= 0) return 4;
+  const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= raw) return Math.max(4, k * p * 4);
+  return 40 * p;
+};
+
+function lineChart(info, bks) {
+  const W = 340, H = 210, L = 34, R = 10, T = 14, B = 26, pw = W - L - R, ph = H - T - B;
+  const unit = info.unit != null;
+  // ค่าแต่ละจุด = เฉลี่ยของวันในจุดนั้น
+  const vals = info.series.map(s => bks.map(b => avgOver(s.fn, daysIn(b.s, b.e))));
+  let max = 1;
+  if (unit) max = niceMax(Math.max(info.target * 1.15, ...nn(vals.flat())));
+  const fmtY = v => unit ? fmt(Math.round(v * 10) / 10) : Math.round(v * 100) + '%';
+  const x = i => L + (bks.length === 1 ? pw / 2 : pw * i / (bks.length - 1));
+  const y = v => T + ph - (v / max) * ph;
+  let g = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = max * k / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" class="gl ${k === 0 ? 'base' : ''}"/><text x="${L - 6}" y="${yy + 3.5}" class="ya">${fmtY(v)}</text>`;
+  }
+  if (unit) g += `<line x1="${L}" x2="${W - R}" y1="${y(info.target)}" y2="${y(info.target)}" class="goal"/><text x="${W - R}" y="${y(info.target) - 5}" class="goal-t">เป้า ${fmt(info.target)}</text>`;
+  bks.forEach((b, i) => { g += `<text x="${x(i)}" y="${H - 8}" class="xa ${b.now ? 'now' : ''}">${b.l}</text>`; });
+  // เส้นแต่ละชุด: ตัดเส้นตรงจุดที่ไม่มีข้อมูล
+  vals.forEach((vs, si) => {
+    const c = info.series[si].color;
+    let seg = [];
+    const flush = () => { if (seg.length > 1) g += `<path d="${smoothPath(seg)}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`; seg = []; };
+    vs.forEach((v, i) => { if (v === null) flush(); else seg.push([x(i), y(Math.min(v, max))]); });
+    flush();
+    vs.forEach((v, i) => { if (v !== null) g += `<circle cx="${x(i)}" cy="${y(Math.min(v, max))}" r="3.2" fill="${c}" stroke="#1c1c1e" stroke-width="1.5"/>`; });
+  });
+  // พื้นที่แตะของแต่ละจุด
+  const colW = pw / Math.max(1, bks.length - 1);
+  bks.forEach((b, i) => {
+    if (b.s > todayKey()) return;
+    g += `<rect x="${x(i) - colW / 2}" y="${T}" width="${colW}" height="${ph + B}" fill="transparent" data-go="${b.go}"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" class="lc">${g}</svg>`;
+}
+function legendHTML(info, days) {
+  return info.series.map(s => {
+    const v = avgOver(s.pctFn || s.fn, days);
+    const go = s.cat != null ? `data-cat="${esc(s.cat)}"` : s.id ? `data-item="${esc(s.id)}"` : '';
+    return `<button class="lg" ${go}><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${v === null ? '–' : pctTxt(v) + '%'}</b></button>`;
+  }).join('');
 }
 
-// กราฟ: สัปดาห์ = 7 แท่ง, เดือน = ปฏิทิน, ปี = 12 แท่ง
-function chartHTML(score) {
+/* --- กราฟเรดาร์: เทียบประเภท ช่วงนี้ (เขียว) กับช่วงก่อน (เทา) --- */
+function radarChart(cats, days, prevDays) {
+  const cur = cats.map(c => avgOver(catScore(c), days) || 0);
+  const prev = cats.map(c => avgOver(catScore(c), prevDays) || 0);
+  const hasPrev = prevDays.length > 0;
+  if (cats.length < 3) {
+    return cats.map((c, i) => `<div class="rbar"><div class="top"><b>${esc(c)}</b><span>${pctTxt(cur[i])}%</span></div>
+      <div class="bar"><i style="width:${cur[i] * 100}%"></i></div>${hasPrev ? `<div class="bar prev"><i style="width:${prev[i] * 100}%"></i></div>` : ''}</div>`).join('')
+      + (hasPrev ? '<div class="r-key muted small"><span><i class="k-cur"></i>ช่วงนี้</span><span><i class="k-prev"></i>ช่วงก่อน</span></div>' : '');
+  }
+  const W = 340, H = 300, cx = W / 2, cy = 150, R = 100, n = cats.length;
+  const ang = i => -Math.PI / 2 + 2 * Math.PI * i / n;
+  const pt = (i, v) => [cx + Math.cos(ang(i)) * R * v, cy + Math.sin(ang(i)) * R * v];
+  const poly = vs => vs.map((v, i) => pt(i, Math.max(v, 0.02)).map(z => z.toFixed(1)).join(',')).join(' ');
+  let g = '';
+  for (const r of [0.25, 0.5, 0.75, 1]) g += `<polygon points="${cats.map((_, i) => pt(i, r).join(',')).join(' ')}" class="rg"/>`;
+  cats.forEach((_, i) => { const [x, y] = pt(i, 1); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" class="rg"/>`; });
+  if (hasPrev) g += `<polygon points="${poly(prev)}" class="r-prev"/>`;
+  g += `<polygon points="${poly(cur)}" class="r-cur"/>`;
+  cur.forEach((v, i) => { const [x, y] = pt(i, Math.max(v, 0.02)); g += `<circle cx="${x}" cy="${y}" r="3.5" fill="#30d158"/>`; });
+  cats.forEach((c, i) => {
+    const [x, y] = pt(i, 1.2), cos = Math.cos(ang(i));
+    const anchor = Math.abs(cos) < 0.25 ? 'middle' : cos > 0 ? 'start' : 'end';
+    const diff = hasPrev ? Math.round((cur[i] - prev[i]) * 100) : 0;
+    const dTxt = hasPrev && diff !== 0 ? `<tspan class="${diff > 0 ? 'up' : 'down'}"> ${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}</tspan>` : '';
+    g += `<text x="${x}" y="${y - 2}" text-anchor="${anchor}" class="rl" data-cat="${esc(c)}">${esc(c)}</text>
+      <text x="${x}" y="${y + 13}" text-anchor="${anchor}" class="rv" data-cat="${esc(c)}">${pctTxt(cur[i])}%${dTxt}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" class="rc">${g}</svg>`
+    + (hasPrev ? '<div class="r-key muted small"><span><i class="k-cur"></i>ช่วงนี้</span><span><i class="k-prev"></i>ช่วงก่อน</span></div>' : '');
+}
+
+/* --- ปฏิทิน (มุมมองเดือน) --- */
+function calendarHTML(score) {
   const [s, e] = periodRange(), today = todayKey(), start = firstDay();
-  const val = d => d > today || d < start ? null : score(d);
-  const bars = cols => `<div class="bars ${stMode === 'year' ? 'y12' : ''}">${cols.map(c => `
-    <button class="bcol" ${c.go ? `data-go="${c.go}"` : 'disabled'}>
-      <span class="bv">${c.v === null ? '' : Math.round(c.v * 100)}</span>
-      <span class="btrack"><i class="lv${lvOf(c.v)}" style="height:${c.v === null ? 0 : Math.max(c.v * 100, c.v > 0 ? 4 : 0)}%"></i></span>
-      <span class="bl ${c.now ? 'now' : ''}">${c.l}</span></button>`).join('')}</div>`;
-  if (stMode === 'week') {
-    return bars(Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(s, i), v = val(d);
-      return { v, l: WEEK_TH[i], now: d === today, go: d <= today ? 'd:' + d : '' };
-    }));
-  }
-  if (stMode === 'year') {
-    const y = keyToDate(s).getFullYear();
-    return bars(MONTH_TH.map((l, m) => {
-      const ms = dayKey(new Date(y, m, 1)), me = dayKey(new Date(y, m + 1, 0));
-      const v = mean(daysIn(ms, me).map(score).filter(x => x !== null));
-      const nowM = today >= ms && today <= me;
-      return { v, l: l.slice(0, -1), now: nowM, go: ms <= today ? 'm:' + ms : '' };
-    }));
-  }
-  // เดือน: ปฏิทินเริ่มวันเสาร์
   const lead = (keyToDate(s).getDay() + 1) % 7;
   let cells = WEEK_TH.map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(lead);
   for (let d = s; d <= e; d = addDays(d, 1)) {
-    const v = val(d), n = keyToDate(d).getDate();
-    cells += d > today ? `<div class="c future">${n}</div>`
-      : `<button class="c l${lvOf(v)} ${d === today ? 'today' : ''}" data-go="d:${d}">${n}</button>`;
+    const n = keyToDate(d).getDate();
+    if (d > today) { cells += `<div class="c future">${n}</div>`; continue; }
+    const v = d < start ? null : score(d);
+    cells += `<button class="c l${lvOf(v)} ${d === today ? 'today' : ''}" data-go="d:${d}">${n}</button>`;
   }
   return `<div class="cal">${cells}</div>
     <div class="cal-legend muted small"><span>น้อย</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>ครบ</span></div>`;
 }
-// แตะวัน = ไปหน้าบันทึกวันนั้น, แตะเดือน (มุมมองปี) = ดูเดือนนั้น
-['stChart', 'dtChart'].forEach(id => $(id).addEventListener('click', e => {
-  const b = e.target.closest('[data-go]'); if (!b) return;
-  const [k, v] = b.dataset.go.split(':');
-  if (k === 'm') { stMode = 'month'; stAnchor = v; renderStatsView(); }
-  else { viewDay = v; show('home'); renderHome(); }
-}));
 
+function summaryHTML(info, days) {
+  const avg = avgOver(info.score, days);
+  const counted = days.filter(d => info.score(d) !== null).length;
+  return `<div class="st-sum">
+    <div class="st-big"><b>${avg === null ? '–' : pctTxt(avg) + '%'}</b><span>เฉลี่ยช่วงนี้</span></div>
+    <div class="st-mini">
+      <div><b>${days.filter(info.met).length}<small> / ${counted}</small></b><span>วันที่ครบ</span></div>
+      <div><b>${fmt(streak(info.met))}</b><span>ต่อเนื่องตอนนี้</span></div>
+      <div><b>${fmt(longest(info.met))}</b><span>ต่อเนื่องสูงสุด</span></div>
+    </div></div>`;
+}
 const sumOf = (it, days) => days.reduce((s, d) => s + valOf(it.id, d), 0);
-const itemDays = (it, days) => days.filter(d => !it.created || d >= dayKey(it.created));
 function totalRow(it, days) {
-  const dd = itemDays(it, days), sum = sumOf(it, dd), goal = it.target * dd.length;
+  const dd = days.filter(d => existsOn(it, d)), sum = sumOf(it, dd), goal = it.target * dd.length;
   const r = goal ? Math.min(1, sum / goal) : 0;
   return `<div class="tot-row"><div class="top"><span>${esc(it.name)}</span><span><b>${fmt(sum)}</b> / ${fmt(goal)} ${esc(it.unit)}</span></div>
     <div class="bar"><i style="width:${r * 100}%"></i></div></div>`;
 }
 
+/* --- วาดหน้า --- */
 function renderStats() {
+  const sc = stScope(), info = sc && scopeInfo(sc);
+  if (!info) { stStack.pop(); if (stStack.length) return renderStats(); show('home'); renderHome(); return; }
   const [s, e] = periodRange(), days = daysIn(s, e);
-  const its = active();
-  const allDone = d => { const x = dayScore(d); return x !== null && x >= 1; };
-  $('stats').querySelector('[data-period]').innerHTML = periodHTML();
-  $('stSummary').innerHTML = summaryHTML(dayScore, days, days.filter(allDone).length, allDone);
-  $('stChart').innerHTML = chartHTML(dayScore);
+  const [ps, pe] = periodRange(stMode, shiftAnchor(stAnchor, -1)), prevDays = daysIn(ps, pe);
+  const bks = buckets();
 
-  // แยกตามประเภท: เฉลี่ยของอาม้าลในประเภทนั้นในแต่ละวัน
-  $('stCats').innerHTML = catsInOrder(its).map(cat => {
-    const list = its.filter(x => x.cat === cat);
-    const v = mean(days.map(d => mean(list.map(it => itemScore(it)(d)).filter(x => x !== null))).filter(x => x !== null));
-    return `<div class="cat-row"><div class="top"><b>${esc(cat)}</b><span>${v === null ? '–' : pctTxt(v) + '%'}</span></div>
-      <div class="bar"><i style="width:${(v || 0) * 100}%"></i></div><div class="muted small">${list.length} อาม้าล</div></div>`;
-  }).join('') || '<p class="muted small">ยังไม่มีอาม้าล</p>';
+  $('stTitle').textContent = info.title;
+  $('stInfo').textContent = info.info;
+  $('stPeriod').innerHTML = `<div class="seg">${MODES.map(([v, l]) => `<button data-mode="${v}" class="${v === stMode ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="p-nav"><button class="day-arrow" data-shift="-1" aria-label="ก่อนหน้า">‹</button><b>${periodLabel()}</b>
+    <button class="day-arrow" data-shift="1" aria-label="ถัดไป" ${e >= todayKey() ? 'disabled' : ''}>›</button></div>`;
+  $('stSummary').innerHTML = summaryHTML(info, days);
 
-  const counts = its.filter(it => it.kind === 'count');
+  $('stRadarWrap').classList.toggle('hidden', sc.type !== 'all' || info.cats.length < 2);
+  if (sc.type === 'all' && info.cats.length >= 2) $('stRadar').innerHTML = radarChart(info.cats, days, prevDays);
+
+  $('stLineTitle').textContent = sc.type === 'all' ? 'แนวโน้มแต่ละประเภท' : sc.type === 'cat' ? 'แนวโน้มแต่ละอาม้าล' : 'แนวโน้ม';
+  $('stLine').innerHTML = lineChart(info, bks);
+  $('stLegend').innerHTML = legendHTML(info, days);
+
+  $('stCal').classList.toggle('hidden', stMode !== 'month');
+  if (stMode === 'month') $('stCal').innerHTML = calendarHTML(info.score);
+
+  // รายการให้แตะลงไปดูต่อ
+  $('stListWrap').classList.toggle('hidden', sc.type === 'item');
+  if (sc.type === 'all') {
+    $('stListTitle').textContent = 'แต่ละประเภท';
+    $('stList').innerHTML = info.cats.map((c, i) => {
+      const v = avgOver(catScore(c), days);
+      return `<button class="si-row" data-cat="${esc(c)}"><div class="top"><b><i class="dot" style="background:${COLORS[i % COLORS.length]}"></i>${esc(c)}</b><span>${v === null ? '–' : pctTxt(v) + '%'}</span></div>
+        <div class="bar"><i style="width:${(v || 0) * 100}%"></i></div>
+        <div class="sub"><span>${catItems(c).length} อาม้าล</span><span class="chev">›</span></div></button>`;
+    }).join('');
+  } else if (sc.type === 'cat') {
+    $('stListTitle').textContent = 'แต่ละอาม้าล';
+    $('stList').innerHTML = info.series.map(sr => {
+      const it = data.items.find(x => x.id === sr.id), v = avgOver(sr.fn, days);
+      const st = streak(d => valOf(it.id, d) >= it.target);
+      return `<button class="si-row" data-item="${esc(it.id)}"><div class="top"><b><i class="dot" style="background:${sr.color}"></i>${esc(it.name)}</b><span>${v === null ? '–' : pctTxt(v) + '%'}</span></div>
+        <div class="sub"><span>${st ? `ต่อเนื่อง ${fmt(st)} วัน` : 'ยังไม่ต่อเนื่อง'}</span><span class="chev">›</span></div></button>`;
+    }).join('');
+  }
+
+  const counts = info.items.filter(it => it.kind === 'count');
   $('stTotalsWrap').classList.toggle('hidden', !counts.length || !days.length);
   $('stTotals').innerHTML = counts.map(it => totalRow(it, days)).join('');
 
-  $('stItems').innerHTML = catsInOrder(its).map(cat =>
-    `<div class="cat-h"><span>${esc(cat)}</span></div>` + its.filter(x => x.cat === cat).map(it => {
-      const v = mean(days.map(itemScore(it)).filter(x => x !== null));
-      const st = streak(d => valOf(it.id, d) >= it.target);
-      return `<button class="si-row" data-id="${esc(it.id)}">
-        <div class="top"><b>${esc(it.name)}</b><span>${v === null ? '–' : pctTxt(v) + '%'}</span></div>
-        <div class="sub"><span>${st ? `ต่อเนื่อง ${fmt(st)} วัน` : 'ยังไม่ต่อเนื่อง'}</span><span class="chev">›</span></div></button>`;
-    }).join('')).join('') || '<p class="muted small">ยังไม่มีอาม้าล</p>';
+  $('stHistWrap').classList.toggle('hidden', sc.type !== 'item');
+  if (sc.type === 'item') {
+    const it = info.it;
+    $('stHist').innerHTML = days.filter(d => existsOn(it, d)).reverse().map(d => {
+      const v = valOf(it.id, d), ok = v >= it.target;
+      const txt = it.kind === 'check' ? (ok ? 'ทำแล้ว' : 'ไม่ได้ทำ') : `${fmt(v)} / ${fmt(it.target)} ${esc(it.unit)}`;
+      return `<button class="h-row ${ok ? 'ok' : ''}" data-go="d:${d}"><span>${thDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${txt}${ok ? ' ✓' : ''}</span></button>`;
+    }).join('') || '<p class="muted small">ไม่มีข้อมูลในช่วงนี้</p>';
+  }
 }
-$('stItems').addEventListener('click', e => {
-  const b = e.target.closest('[data-id]'); if (!b) return;
-  stItem = b.dataset.id; renderDetail(); show('detail');
-});
 
-function renderDetail() {
-  const it = data.items.find(x => x.id === stItem && !x.del);
-  if (!it) { show('stats'); renderStats(); return; }
-  const [s, e] = periodRange(), days = itemDays(it, daysIn(s, e));
-  const met = d => valOf(it.id, d) >= it.target;
-  $('dtTitle').textContent = it.name;
-  $('dtInfo').textContent = `${it.cat} · ${it.kind === 'check' ? 'ทำ / ไม่ทำ' : `เป้าวันละ ${fmt(it.target)} ${it.unit}`}`;
-  $('detail').querySelector('[data-period]').innerHTML = periodHTML();
-  $('dtSummary').innerHTML = summaryHTML(itemScore(it), days, days.filter(met).length, met);
-  $('dtChart').innerHTML = chartHTML(itemScore(it));
-  $('dtTotalWrap').classList.toggle('hidden', it.kind !== 'count' || !days.length);
-  $('dtTotal').innerHTML = it.kind === 'count' ? totalRow(it, days) : '';
-  $('dtHistory').innerHTML = days.slice().reverse().map(d => {
-    const v = valOf(it.id, d), ok = v >= it.target;
-    const txt = it.kind === 'check' ? (ok ? 'ทำแล้ว' : 'ไม่ได้ทำ') : `${fmt(v)} / ${fmt(it.target)} ${esc(it.unit)}`;
-    return `<button class="h-row ${ok ? 'ok' : ''}" data-d="${d}"><span>${thDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${txt}${ok ? ' ✓' : ''}</span></button>`;
-  }).join('') || '<p class="muted small">ไม่มีข้อมูลในช่วงนี้</p>';
+function openStats(scope) {
+  stMode = 'week'; stAnchor = todayKey(); stStack = [scope];
+  renderStats(); show('stats'); $('stBody').scrollTop = 0;
 }
-$('dtHistory').addEventListener('click', e => {
-  const b = e.target.closest('[data-d]'); if (!b) return;
-  viewDay = b.dataset.d; show('home'); renderHome();
-});
-function renderStatsView() { if ($('detail').classList.contains('active')) renderDetail(); else renderStats(); }
+function pushStats(scope) { stStack.push(scope); renderStats(); $('stBody').scrollTop = 0; }
 
-$('btnStats').onclick = () => { stMode = 'week'; stAnchor = todayKey(); renderStats(); show('stats'); $('stats').querySelector('.ed-body').scrollTop = 0; };
-$('btnStatsBack').onclick = () => { show('home'); renderHome(); };
-$('btnDetailBack').onclick = () => { renderStats(); show('stats'); };
+$('stBody').addEventListener('click', e => {
+  const m = e.target.closest('[data-mode]'), sh = e.target.closest('[data-shift]');
+  const cat = e.target.closest('[data-cat]'), item = e.target.closest('[data-item]'), go = e.target.closest('[data-go]');
+  if (m) { stMode = m.dataset.mode; stAnchor = todayKey(); return renderStats(); }
+  if (sh) { if (!sh.disabled) { stAnchor = shiftAnchor(stAnchor, Number(sh.dataset.shift)); renderStats(); } return; }
+  if (cat) return pushStats({ type: 'cat', cat: cat.dataset.cat });
+  if (item) return pushStats({ type: 'item', id: item.dataset.item });
+  if (go) {
+    const [k, v] = go.dataset.go.split(':');
+    if (k === 'm') { stMode = 'month'; stAnchor = v; return renderStats(); }
+    if (k === 'w') { stMode = 'week'; stAnchor = v; return renderStats(); }
+    viewDay = v; show('home'); renderHome();
+  }
+});
+$('summary').onclick = () => openStats({ type: 'all' });
+$('btnStatsBack').onclick = () => {
+  stStack.pop();
+  if (stStack.length) { renderStats(); $('stBody').scrollTop = 0; } else { show('home'); renderHome(); }
+};
 
 /* ---------- ตั้งค่า ---------- */
 $('btnSettings').onclick = () => {
@@ -671,7 +821,6 @@ $('btnGSignOut').onclick = async () => {
 function refreshView() {
   if ($('home').classList.contains('active')) renderHome();
   else if ($('stats').classList.contains('active')) renderStats();
-  else if ($('detail').classList.contains('active')) renderDetail();
   else if ($('manage').classList.contains('active')) renderManage();
 }
 

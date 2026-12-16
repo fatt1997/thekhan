@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026121701">
+<link rel="stylesheet" href="style.css?v=2026121702">
 </head>
 <body>
 
@@ -25,9 +25,6 @@
       <p id="syncNote" class="muted small"></p>
     </div>
     <div class="head-btns">
-      <button class="round" id="btnStats" aria-label="สถิติ">
-        <svg viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="3" width="4" height="17" rx="1"/></svg>
-      </button>
       <button class="round" id="btnSettings" aria-label="ตั้งค่า">
         <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
       </button>
@@ -95,46 +92,36 @@
   </div>
 </section>
 
-<!-- สถิติ: ภาพรวม -->
+<!-- สถิติ: ใช้หน้าเดียวกันทั้ง ภาพรวม / ประเภท / อาม้าลเดียว -->
 <section id="stats" class="screen">
   <header class="ed-head">
     <button class="link" id="btnStatsBack">กลับ</button>
-    <h2>สถิติ</h2>
+    <h2 id="stTitle">สถิติ</h2>
     <span style="width:56px"></span>
   </header>
-  <div class="ed-body">
-    <div class="period" data-period></div>
+  <div class="ed-body" id="stBody">
+    <p id="stInfo" class="muted small center"></p>
+    <div class="period" id="stPeriod"></div>
     <div id="stSummary"></div>
-    <div id="stChart" class="chart-box"></div>
-    <h3 class="sec">แยกตามประเภท</h3>
-    <div id="stCats"></div>
+    <div id="stRadarWrap">
+      <h3 class="sec">เทียบแต่ละประเภท</h3>
+      <div id="stRadar" class="chart-box"></div>
+    </div>
+    <h3 class="sec" id="stLineTitle">แนวโน้ม</h3>
+    <div class="chart-box"><div id="stLine"></div><div id="stLegend" class="legend"></div></div>
+    <div id="stCal" class="chart-box"></div>
+    <div id="stListWrap">
+      <h3 class="sec" id="stListTitle"></h3>
+      <div id="stList"></div>
+    </div>
     <div id="stTotalsWrap">
       <h3 class="sec">ยอดรวม</h3>
       <div id="stTotals"></div>
     </div>
-    <h3 class="sec">แต่ละอาม้าล</h3>
-    <div id="stItems"></div>
-  </div>
-</section>
-
-<!-- สถิติ: รายละเอียดอาม้าลเดียว -->
-<section id="detail" class="screen">
-  <header class="ed-head">
-    <button class="link" id="btnDetailBack">กลับ</button>
-    <h2 id="dtTitle"></h2>
-    <span style="width:56px"></span>
-  </header>
-  <div class="ed-body">
-    <p id="dtInfo" class="muted small center"></p>
-    <div class="period" data-period></div>
-    <div id="dtSummary"></div>
-    <div id="dtChart" class="chart-box"></div>
-    <div id="dtTotalWrap">
-      <h3 class="sec">ยอดรวม</h3>
-      <div id="dtTotal"></div>
+    <div id="stHistWrap">
+      <h3 class="sec">ประวัติรายวัน</h3>
+      <div id="stHist"></div>
     </div>
-    <h3 class="sec">ประวัติรายวัน</h3>
-    <div id="dtHistory"></div>
   </div>
 </section>
 
@@ -185,6 +172,6 @@
 </div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="app.js?v=2026121701"></script>
+<script src="app.js?v=2026121702"></script>
 </body>
 </html>
