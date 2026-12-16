@@ -6,7 +6,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ amal.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'amal-data-v1';
-const APP_VERSION = '2026121601';
+const APP_VERSION = '2026121701';
 const DEFAULT_CATS = ['ละหมาด', 'ซิเกร์', 'อัลกุรอาน', 'อื่นๆ'];
 
 const $ = id => document.getElementById(id);
@@ -84,7 +84,15 @@ const sameData = (a, b) => sig(a) === sig(b);
 const active = () => data.items.filter(x => !x.del).sort((a, b) => a.order - b.order);
 // อาม้าลที่มีอยู่แล้วในวันนั้น (ไม่นับวันก่อนสร้าง)
 const activeOn = day => active().filter(x => !x.created || dayKey(x.created) <= day);
-const valOf = (id, day) => Math.max(0, data.log.reduce((s, x) => x.a === id && x.day === day ? s + x.n : s, 0));
+// ดัชนียอดของแต่ละอาม้าลในแต่ละวัน สร้างใหม่เมื่อสมุดเปลี่ยน (หน้าสถิติรายปีเรียกบ่อยมาก)
+let vIdx = null, vLog = null, vLen = -1;
+function valOf(id, day) {
+  if (vLog !== data.log || vLen !== data.log.length) {
+    vIdx = new Map(); vLog = data.log; vLen = data.log.length;
+    for (const x of data.log) { const k = x.a + '|' + x.day; vIdx.set(k, (vIdx.get(k) || 0) + x.n); }
+  }
+  return Math.max(0, vIdx.get(id + '|' + day) || 0);
+}
 const ratioOf = (it, day) => Math.min(1, valOf(it.id, day) / it.target);
 const dayScore = day => { const its = activeOn(day); return its.length ? its.reduce((s, it) => s + ratioOf(it, day), 0) / its.length : null; };
 function catsInOrder(list) {
@@ -98,7 +106,11 @@ function streak(test) {
   return n;
 }
 // วันแรกที่มีการบันทึก (ย้อนไปบันทึกวันก่อนๆ ได้ จึงหาค่าน้อยสุด ไม่ใช่รายการแรก)
-const firstDay = () => data.log.reduce((m, x) => x.day < m ? x.day : m, todayKey());
+let fdLog = null, fdLen = -1, fdVal = null;
+const firstDay = () => {
+  if (fdLog !== data.log || fdLen !== data.log.length) { fdLog = data.log; fdLen = data.log.length; fdVal = data.log.reduce((m, x) => x.day < m ? x.day : m, '9999'); }
+  const t = todayKey(); return fdVal < t ? fdVal : t;
+};
 
 /* ---------- Google Drive ----------
    ใช้ Client ID เดียวกับแอป "หนังสือ" (โดเมนเดียวกันบน GitHub Pages)
@@ -441,59 +453,191 @@ $('btnDelete').onclick = async () => {
   save(); leaveEdit(); toast('ลบแล้ว');
 };
 
-/* ---------- สถิติ ---------- */
-function renderStats() {
-  const today = todayKey(), its = activeOn(today);
-  const doneToday = its.filter(it => valOf(it.id, today) >= it.target).length;
-  const allDone = d => { const s = dayScore(d); return s !== null && s >= 1; };
-  const start = firstDay();
-  const avgOver = n => {
-    const ss = []; for (let i = 0; i < n; i++) { const d = addDays(today, -i); if (d < start) break; const s = dayScore(d); if (s !== null) ss.push(s); }
-    return ss.length ? ss.reduce((a, b) => a + b, 0) / ss.length : 0;
-  };
-  let full30 = 0; for (let i = 0; i < 30; i++) { const d = addDays(today, -i); if (d < start) break; if (allDone(d)) full30++; }
+/* ---------- สถิติ ----------
+   เลือกดูเป็น สัปดาห์ (เริ่มวันเสาร์) / เดือน / ปี แล้วเลื่อนช่วงด้วยลูกศร
+   หน้าภาพรวมกับหน้ารายละเอียดใช้ช่วงเวลาชุดเดียวกัน */
+const MODES = [['week', 'สัปดาห์'], ['month', 'เดือน'], ['year', 'ปี']];
+const WEEK_TH = ['ส', 'อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ'];                 // เริ่มวันเสาร์
+const MONTH_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+let stMode = 'week', stAnchor = todayKey(), stItem = null;
 
-  $('statGrid').innerHTML = [
-    [`${doneToday}/${its.length}`, 'วันนี้ครบเป้า'], [fmt(streak(allDone)) + ' วัน', 'ครบทุกอย่างต่อเนื่อง'],
-    [pctTxt(avgOver(7)) + '%', 'เฉลี่ย 7 วัน'], [pctTxt(avgOver(30)) + '%', 'เฉลี่ย 30 วัน'],
-    [fmt(full30) + ' วัน', 'ครบทุกอย่าง (30 วัน)'], [fmt(its.length), 'อาม้าลทั้งหมด'],
-  ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
-
-  // ปฏิทิน 5 สัปดาห์ เริ่มวันอาทิตย์
-  const end = keyToDate(today); end.setDate(end.getDate() + (6 - end.getDay()));
-  const first = dayKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - 34));
-  const wd = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(w => `<div class="wd">${w}</div>`).join('');
-  let cells = '';
-  for (let i = 0; i < 35; i++) {
-    const d = addDays(first, i), num = keyToDate(d).getDate();
-    if (d > today) { cells += `<div class="c l0 future">${num}</div>`; continue; }
-    const s = d < start ? null : dayScore(d);
-    const lv = s === null || s === 0 ? 0 : s >= 1 ? 4 : s >= 0.67 ? 3 : s >= 0.34 ? 2 : 1;
-    cells += `<div class="c l${lv} ${d === today ? 'today' : ''}" data-d="${d}">${num}</div>`;
-  }
-  $('calendar').innerHTML = wd + cells;
-
-  $('statItems').innerHTML = active().map(it => {
-    const rate = n => {
-      let sum = 0, cnt = 0;
-      for (let i = 0; i < n; i++) {
-        const d = addDays(today, -i);
-        if (d < start || (it.created && d < dayKey(it.created))) break;
-        sum += ratioOf(it, d); cnt++;
-      }
-      return cnt ? sum / cnt : 0;
-    };
-    const st = streak(d => valOf(it.id, d) >= it.target);
-    return `<div class="si-row"><div class="top"><b>${esc(it.name)}</b><span>${st ? `ต่อเนื่อง ${fmt(st)} วัน` : ''}</span></div>
-      <div class="sub"><span>${esc(it.cat)}</span><span>7 วัน ${pctTxt(rate(7))}% · 30 วัน ${pctTxt(rate(30))}%</span></div></div>`;
-  }).join('') || '<p class="muted small">ยังไม่มีอาม้าล</p>';
+// ช่วงวันที่ของช่วงที่เลือก
+function periodRange(mode = stMode, anchor = stAnchor) {
+  const d = keyToDate(anchor);
+  if (mode === 'week') { const s = addDays(anchor, -((d.getDay() + 1) % 7)); return [s, addDays(s, 6)]; }
+  if (mode === 'month') return [dayKey(new Date(d.getFullYear(), d.getMonth(), 1)), dayKey(new Date(d.getFullYear(), d.getMonth() + 1, 0))];
+  return [`${d.getFullYear()}-01-01`, `${d.getFullYear()}-12-31`];
 }
-$('calendar').onclick = e => {
-  const c = e.target.closest('[data-d]'); if (!c) return;
-  viewDay = c.dataset.d; show('home'); renderHome();
-};
-$('btnStats').onclick = () => { renderStats(); show('stats'); };
+function periodLabel() {
+  const [s, e] = periodRange(), sd = keyToDate(s), ed = keyToDate(e);
+  const by = y => y + 543;
+  if (stMode === 'year') return `ปี ${by(sd.getFullYear())}`;
+  if (stMode === 'month') return sd.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+  const sameM = sd.getMonth() === ed.getMonth();
+  return `${sd.getDate()}${sameM ? '' : ' ' + MONTH_TH[sd.getMonth()]} – ${ed.getDate()} ${MONTH_TH[ed.getMonth()]} ${String(by(ed.getFullYear())).slice(2)}`;
+}
+function shiftPeriod(dir) {
+  const d = keyToDate(stAnchor);
+  if (stMode === 'week') stAnchor = addDays(stAnchor, 7 * dir);
+  else if (stMode === 'month') stAnchor = dayKey(new Date(d.getFullYear(), d.getMonth() + dir, 1));
+  else stAnchor = dayKey(new Date(d.getFullYear() + dir, 0, 1));
+}
+// วันที่ใช้คิดสถิติ: อยู่ในช่วง ตั้งแต่วันแรกที่มีบันทึก ไม่เกินวันนี้
+function daysIn(s, e) {
+  const out = [], start = firstDay(), today = todayKey();
+  for (let d = s > start ? s : start; d <= e && d <= today; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+// ค่าของวัน: ภาพรวม = dayScore, อาม้าลเดียว = สัดส่วนที่ทำได้ (null = ยังไม่มีอาม้าลนี้ในวันนั้น)
+const itemScore = it => d => (it.created && d < dayKey(it.created)) ? null : ratioOf(it, d);
+function longest(test) {
+  let best = 0, run = 0;
+  for (let d = firstDay(), t = todayKey(); d <= t; d = addDays(d, 1)) { if (test(d)) { run++; if (run > best) best = run; } else run = 0; }
+  return best;
+}
+const lvOf = s => s === null || s === 0 ? 0 : s >= 1 ? 4 : s >= 0.67 ? 3 : s >= 0.34 ? 2 : 1;
+
+function periodHTML() {
+  const [, e] = periodRange();
+  return `<div class="seg">${MODES.map(([v, l]) => `<button data-mode="${v}" class="${v === stMode ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="p-nav"><button class="day-arrow" data-shift="-1" aria-label="ก่อนหน้า">‹</button>
+    <b>${periodLabel()}</b>
+    <button class="day-arrow" data-shift="1" aria-label="ถัดไป" ${e >= todayKey() ? 'disabled' : ''}>›</button></div>`;
+}
+document.querySelectorAll('[data-period]').forEach(el => el.addEventListener('click', e => {
+  const m = e.target.closest('[data-mode]'), sh = e.target.closest('[data-shift]');
+  if (m) { stMode = m.dataset.mode; stAnchor = todayKey(); }
+  else if (sh && !sh.disabled) shiftPeriod(Number(sh.dataset.shift));
+  else return;
+  renderStatsView();
+}));
+
+function summaryHTML(score, days, met, test) {
+  const avg = mean(days.map(score).filter(x => x !== null));
+  const counted = days.filter(d => score(d) !== null).length;
+  return `<div class="st-sum">
+    <div class="st-big"><b>${avg === null ? '–' : pctTxt(avg) + '%'}</b><span>เฉลี่ยช่วงนี้</span></div>
+    <div class="st-mini">
+      <div><b>${met}<small> / ${counted}</small></b><span>วันที่ครบ</span></div>
+      <div><b>${fmt(streak(test))}</b><span>ต่อเนื่องตอนนี้</span></div>
+      <div><b>${fmt(longest(test))}</b><span>ต่อเนื่องสูงสุด</span></div>
+    </div></div>`;
+}
+
+// กราฟ: สัปดาห์ = 7 แท่ง, เดือน = ปฏิทิน, ปี = 12 แท่ง
+function chartHTML(score) {
+  const [s, e] = periodRange(), today = todayKey(), start = firstDay();
+  const val = d => d > today || d < start ? null : score(d);
+  const bars = cols => `<div class="bars ${stMode === 'year' ? 'y12' : ''}">${cols.map(c => `
+    <button class="bcol" ${c.go ? `data-go="${c.go}"` : 'disabled'}>
+      <span class="bv">${c.v === null ? '' : Math.round(c.v * 100)}</span>
+      <span class="btrack"><i class="lv${lvOf(c.v)}" style="height:${c.v === null ? 0 : Math.max(c.v * 100, c.v > 0 ? 4 : 0)}%"></i></span>
+      <span class="bl ${c.now ? 'now' : ''}">${c.l}</span></button>`).join('')}</div>`;
+  if (stMode === 'week') {
+    return bars(Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(s, i), v = val(d);
+      return { v, l: WEEK_TH[i], now: d === today, go: d <= today ? 'd:' + d : '' };
+    }));
+  }
+  if (stMode === 'year') {
+    const y = keyToDate(s).getFullYear();
+    return bars(MONTH_TH.map((l, m) => {
+      const ms = dayKey(new Date(y, m, 1)), me = dayKey(new Date(y, m + 1, 0));
+      const v = mean(daysIn(ms, me).map(score).filter(x => x !== null));
+      const nowM = today >= ms && today <= me;
+      return { v, l: l.slice(0, -1), now: nowM, go: ms <= today ? 'm:' + ms : '' };
+    }));
+  }
+  // เดือน: ปฏิทินเริ่มวันเสาร์
+  const lead = (keyToDate(s).getDay() + 1) % 7;
+  let cells = WEEK_TH.map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(lead);
+  for (let d = s; d <= e; d = addDays(d, 1)) {
+    const v = val(d), n = keyToDate(d).getDate();
+    cells += d > today ? `<div class="c future">${n}</div>`
+      : `<button class="c l${lvOf(v)} ${d === today ? 'today' : ''}" data-go="d:${d}">${n}</button>`;
+  }
+  return `<div class="cal">${cells}</div>
+    <div class="cal-legend muted small"><span>น้อย</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>ครบ</span></div>`;
+}
+// แตะวัน = ไปหน้าบันทึกวันนั้น, แตะเดือน (มุมมองปี) = ดูเดือนนั้น
+['stChart', 'dtChart'].forEach(id => $(id).addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const [k, v] = b.dataset.go.split(':');
+  if (k === 'm') { stMode = 'month'; stAnchor = v; renderStatsView(); }
+  else { viewDay = v; show('home'); renderHome(); }
+}));
+
+const sumOf = (it, days) => days.reduce((s, d) => s + valOf(it.id, d), 0);
+const itemDays = (it, days) => days.filter(d => !it.created || d >= dayKey(it.created));
+function totalRow(it, days) {
+  const dd = itemDays(it, days), sum = sumOf(it, dd), goal = it.target * dd.length;
+  const r = goal ? Math.min(1, sum / goal) : 0;
+  return `<div class="tot-row"><div class="top"><span>${esc(it.name)}</span><span><b>${fmt(sum)}</b> / ${fmt(goal)} ${esc(it.unit)}</span></div>
+    <div class="bar"><i style="width:${r * 100}%"></i></div></div>`;
+}
+
+function renderStats() {
+  const [s, e] = periodRange(), days = daysIn(s, e);
+  const its = active();
+  const allDone = d => { const x = dayScore(d); return x !== null && x >= 1; };
+  $('stats').querySelector('[data-period]').innerHTML = periodHTML();
+  $('stSummary').innerHTML = summaryHTML(dayScore, days, days.filter(allDone).length, allDone);
+  $('stChart').innerHTML = chartHTML(dayScore);
+
+  // แยกตามประเภท: เฉลี่ยของอาม้าลในประเภทนั้นในแต่ละวัน
+  $('stCats').innerHTML = catsInOrder(its).map(cat => {
+    const list = its.filter(x => x.cat === cat);
+    const v = mean(days.map(d => mean(list.map(it => itemScore(it)(d)).filter(x => x !== null))).filter(x => x !== null));
+    return `<div class="cat-row"><div class="top"><b>${esc(cat)}</b><span>${v === null ? '–' : pctTxt(v) + '%'}</span></div>
+      <div class="bar"><i style="width:${(v || 0) * 100}%"></i></div><div class="muted small">${list.length} อาม้าล</div></div>`;
+  }).join('') || '<p class="muted small">ยังไม่มีอาม้าล</p>';
+
+  const counts = its.filter(it => it.kind === 'count');
+  $('stTotalsWrap').classList.toggle('hidden', !counts.length || !days.length);
+  $('stTotals').innerHTML = counts.map(it => totalRow(it, days)).join('');
+
+  $('stItems').innerHTML = catsInOrder(its).map(cat =>
+    `<div class="cat-h"><span>${esc(cat)}</span></div>` + its.filter(x => x.cat === cat).map(it => {
+      const v = mean(days.map(itemScore(it)).filter(x => x !== null));
+      const st = streak(d => valOf(it.id, d) >= it.target);
+      return `<button class="si-row" data-id="${esc(it.id)}">
+        <div class="top"><b>${esc(it.name)}</b><span>${v === null ? '–' : pctTxt(v) + '%'}</span></div>
+        <div class="sub"><span>${st ? `ต่อเนื่อง ${fmt(st)} วัน` : 'ยังไม่ต่อเนื่อง'}</span><span class="chev">›</span></div></button>`;
+    }).join('')).join('') || '<p class="muted small">ยังไม่มีอาม้าล</p>';
+}
+$('stItems').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  stItem = b.dataset.id; renderDetail(); show('detail');
+});
+
+function renderDetail() {
+  const it = data.items.find(x => x.id === stItem && !x.del);
+  if (!it) { show('stats'); renderStats(); return; }
+  const [s, e] = periodRange(), days = itemDays(it, daysIn(s, e));
+  const met = d => valOf(it.id, d) >= it.target;
+  $('dtTitle').textContent = it.name;
+  $('dtInfo').textContent = `${it.cat} · ${it.kind === 'check' ? 'ทำ / ไม่ทำ' : `เป้าวันละ ${fmt(it.target)} ${it.unit}`}`;
+  $('detail').querySelector('[data-period]').innerHTML = periodHTML();
+  $('dtSummary').innerHTML = summaryHTML(itemScore(it), days, days.filter(met).length, met);
+  $('dtChart').innerHTML = chartHTML(itemScore(it));
+  $('dtTotalWrap').classList.toggle('hidden', it.kind !== 'count' || !days.length);
+  $('dtTotal').innerHTML = it.kind === 'count' ? totalRow(it, days) : '';
+  $('dtHistory').innerHTML = days.slice().reverse().map(d => {
+    const v = valOf(it.id, d), ok = v >= it.target;
+    const txt = it.kind === 'check' ? (ok ? 'ทำแล้ว' : 'ไม่ได้ทำ') : `${fmt(v)} / ${fmt(it.target)} ${esc(it.unit)}`;
+    return `<button class="h-row ${ok ? 'ok' : ''}" data-d="${d}"><span>${thDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${txt}${ok ? ' ✓' : ''}</span></button>`;
+  }).join('') || '<p class="muted small">ไม่มีข้อมูลในช่วงนี้</p>';
+}
+$('dtHistory').addEventListener('click', e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  viewDay = b.dataset.d; show('home'); renderHome();
+});
+function renderStatsView() { if ($('detail').classList.contains('active')) renderDetail(); else renderStats(); }
+
+$('btnStats').onclick = () => { stMode = 'week'; stAnchor = todayKey(); renderStats(); show('stats'); $('stats').querySelector('.ed-body').scrollTop = 0; };
 $('btnStatsBack').onclick = () => { show('home'); renderHome(); };
+$('btnDetailBack').onclick = () => { renderStats(); show('stats'); };
 
 /* ---------- ตั้งค่า ---------- */
 $('btnSettings').onclick = () => {
@@ -527,6 +671,7 @@ $('btnGSignOut').onclick = async () => {
 function refreshView() {
   if ($('home').classList.contains('active')) renderHome();
   else if ($('stats').classList.contains('active')) renderStats();
+  else if ($('detail').classList.contains('active')) renderDetail();
   else if ($('manage').classList.contains('active')) renderManage();
 }
 
