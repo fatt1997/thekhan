@@ -1,6 +1,6 @@
 {
-  "name": "ที่คั่น",
-  "short_name": "ที่คั่น",
+  "name": "หนังสือ",
+  "short_name": "หนังสือ",
   "description": "อ่าน PDF และคั่นหน้าที่อ่านถึง เก็บไฟล์และบุ๊กมาร์กใน Google Drive ของคุณเอง",
   "lang": "th",
   "start_url": "./",
