@@ -48,26 +48,27 @@ input,textarea{font:inherit}
 .bar{height:6px;background:var(--btn2);border-radius:3px;margin-top:12px;overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
 
-.prayer-list{display:flex;flex-direction:column;gap:10px}
-.p-card{display:flex;flex-direction:column;gap:12px;background:var(--btn);border-radius:20px;padding:16px}
+/* การ์ดเล็ก 2 ใบต่อแถว */
+.prayer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.p-card{display:flex;flex-direction:column;gap:8px;background:var(--btn);border-radius:16px;padding:12px}
 .p-info{min-width:0}
-.p-name{font-size:18px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline}
-.p-pct{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
-.p-left{font-size:30px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:2px}
-.p-left small{font-size:14px;font-weight:400;color:var(--muted);margin-left:4px}
-.p-sub{font-size:13px;color:var(--muted);margin-top:2px}
-.p-card .bar{height:5px;margin-top:8px}
+.p-name{font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.p-pct{font-size:14px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.p-left{font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;margin-top:2px}
+.p-left small{font-size:12px;font-weight:400;color:var(--muted);margin-left:4px}
+.p-sub{font-size:12px;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.p-card .bar{height:4px;margin-top:6px}
+.p-card.done{box-shadow:inset 0 0 0 1.5px #1f6b34}
 .p-card.done .p-left{color:var(--accent)}
-/* ปุ่มกว้างเต็มแถว สูง 56px กดง่ายด้วยนิ้วโป้ง ไม่ซ้อนกัน */
-.p-btns{display:flex;gap:10px}
-.p-btns button{height:56px;border-radius:16px;font-weight:700;touch-action:manipulation;transition:filter .08s,background .08s}
-.undo{flex:1;background:var(--btn2);color:#fff;font-size:16px}
+.p-btns{display:flex;gap:6px}
+.p-btns button{height:44px;border-radius:12px;font-weight:700;touch-action:manipulation;transition:filter .08s,background .08s}
+.undo{width:44px;flex:none;background:var(--btn2);color:#fff;font-size:18px}
 .undo:active{background:#3a3a3c}
 .undo:disabled{opacity:.35}
-.plus{flex:2;background:var(--accent);color:#000;font-size:24px}
+.plus{flex:1;background:var(--accent);color:#000;font-size:20px}
 .plus:active{filter:brightness(.8)}
 .plus.bump{filter:brightness(1.2)}
-.p-card.done .plus{background:var(--btn2);color:var(--accent);font-size:17px}
+.p-card.done .plus{background:var(--btn2);color:var(--accent);font-size:15px}
 .empty{text-align:center;padding:40px 0}
 .empty p{color:var(--muted)}
 

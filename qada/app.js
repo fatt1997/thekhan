@@ -7,7 +7,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ qada.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'qada-data-v1';
-const APP_VERSION = '2026121505';
+const APP_VERSION = '2026121701';
 
 const PRAYERS = [
   { k: 'fajr', name: 'ศุบฮิ' },
@@ -285,13 +285,13 @@ function renderHome() {
     return `<div class="p-card ${l === 0 ? 'done' : ''}" data-k="${p.k}">
       <div class="p-info">
         <div class="p-name">${p.name}<span class="p-pct">${pctOf(d, t)}%</span></div>
-        <div class="p-left">${l === 0 ? 'ครบแล้ว ✓' : fmt(l) + '<small>เหลือ</small>'}</div>
+        <div class="p-left">${l === 0 ? 'ครบ ✓' : fmt(l) + '<small>เหลือ</small>'}</div>
         <div class="p-sub">ชดแล้ว ${fmt(d)} / ${fmt(t)}</div>
         <div class="bar"><i style="width:${w}%"></i></div>
       </div>
       <div class="p-btns">
-        <button class="undo" data-a="undo" ${d > 0 ? '' : 'disabled'}>↶ ย้อนกลับ</button>
-        <button class="plus" data-a="plus" aria-label="ชด${p.name}แล้ว 1 ครั้ง">${l === 0 ? '✓ ครบแล้ว' : '+1'}</button>
+        <button class="undo" data-a="undo" ${d > 0 ? '' : 'disabled'} aria-label="ย้อนกลับ ${p.name}">↶</button>
+        <button class="plus" data-a="plus" aria-label="ชด${p.name}แล้ว 1 ครั้ง">${l === 0 ? '✓ ครบ' : '+1'}</button>
       </div>
     </div>`;
   }).join('');
