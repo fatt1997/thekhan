@@ -6,7 +6,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ amal.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'amal-data-v1';
-const APP_VERSION = '2026121702';
+const APP_VERSION = '2026121703';
 const DEFAULT_CATS = ['ละหมาด', 'ซิเกร์', 'อัลกุรอาน', 'อื่นๆ'];
 
 const $ = id => document.getElementById(id);
@@ -321,12 +321,20 @@ function renderHome() {
   $('itemList').innerHTML = catsInOrder(its).map(cat => {
     const list = its.filter(x => x.cat === cat);
     const cDone = list.filter(it => valOf(it.id, viewDay) >= it.target).length;
-    return `<button class="cat-h tap" data-cat="${esc(cat)}"><span>${esc(cat)}</span><span>${cDone}/${list.length} ›</span></button>` + list.map(it => {
+    const cPct = list.reduce((s, it) => s + ratioOf(it, viewDay), 0) / list.length;
+    const open = drawerOpen(cat, cDone === list.length);
+    return `<div class="drawer ${open ? '' : 'closed'}">
+      <div class="dr-head" data-toggle="${esc(cat)}" role="button" aria-expanded="${open}">
+        <span class="chev">▾</span><span class="dr-name">${esc(cat)}</span><span class="dr-count">${cDone}/${list.length}</span>
+        <button class="dr-chart" data-cat="${esc(cat)}">กราฟ</button>
+      </div>
+      <div class="dr-bar"><i style="width:${cPct * 100}%"></i></div>
+      <div class="grid">` + list.map(it => {
       const v = valOf(it.id, viewDay), done = v >= it.target, r = Math.min(1, v / it.target);
       const count = it.kind === 'check'
-        ? (done ? '<b>ทำแล้ว ✓</b>' : 'ยังไม่ได้ทำ')
+        ? (done ? 'ทำแล้ว ✓' : 'ยังไม่ได้ทำ')
         : `<b>${fmt(v)}</b> / ${fmt(it.target)} ${esc(it.unit)}`;
-      const plusLbl = it.kind === 'check' ? (done ? '✓ ทำแล้ว' : 'ทำแล้ว') : (done ? `+${fmt(it.step)} (ครบแล้ว)` : `+${fmt(it.step)}`);
+      const plusLbl = it.kind === 'check' ? (done ? '✓ ทำแล้ว' : 'ทำแล้ว') : `+${fmt(it.step)}`;
       return `<div class="a-card ${done ? 'done' : ''}" data-id="${esc(it.id)}">
         <div class="a-info" data-open>
           <div class="a-top"><div class="a-name">${esc(it.name)}</div><div class="a-pct">${pctTxt(r)}%</div></div>
@@ -334,18 +342,36 @@ function renderHome() {
           <div class="bar"><i style="width:${r * 100}%"></i></div>
         </div>
         <div class="a-btns">
-          <button class="undo" data-a="undo" ${v > 0 ? '' : 'disabled'}>↶ ย้อนกลับ</button>
+          <button class="undo" data-a="undo" ${v > 0 ? '' : 'disabled'} aria-label="ย้อนกลับ ${esc(it.name)}">↶</button>
           <button class="plus" data-a="plus">${plusLbl}</button>
         </div>
       </div>`;
-    }).join('');
+    }).join('') + '</div></div>';
   }).join('');
+}
+
+/* ลิ้นชักประเภท: ปิดเองเมื่อทำครบทุกอย่าง เปิดเมื่อยังไม่ครบ
+   ถ้าผู้ใช้กดเปิด/ปิดเอง จะจำไว้ จนกว่าสถานะ "ครบ/ไม่ครบ" ของประเภทนั้นจะเปลี่ยน */
+const KEY_DRAWER = 'amal-drawers';
+const drawerPref = lsGet(KEY_DRAWER) || {};
+function drawerOpen(cat, allDone) {
+  const p = drawerPref[cat];
+  return p && p.done === allDone ? p.open : !allDone;
+}
+function toggleDrawer(cat) {
+  const list = activeOn(viewDay).filter(x => x.cat === cat);
+  const allDone = list.length > 0 && list.every(it => valOf(it.id, viewDay) >= it.target);
+  drawerPref[cat] = { open: !drawerOpen(cat, allDone), done: allDone };
+  lsSet(KEY_DRAWER, drawerPref);
+  renderHome();
 }
 
 $('itemList').addEventListener('click', async e => {
   // แตะหัวข้อประเภท = กราฟของประเภท, แตะตัวการ์ด (ไม่ใช่ปุ่ม) = กราฟของอาม้าลนั้น
   const ch = e.target.closest('[data-cat]');
   if (ch) return openStats({ type: 'cat', cat: ch.dataset.cat });
+  const tg = e.target.closest('[data-toggle]');
+  if (tg) return toggleDrawer(tg.dataset.toggle);
   const info = e.target.closest('[data-open]');
   if (info) return openStats({ type: 'item', id: info.closest('.a-card').dataset.id });
   const b = e.target.closest('[data-a]'); if (!b) return;
