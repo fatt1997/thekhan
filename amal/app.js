@@ -6,7 +6,7 @@
    - เก็บในเครื่อง (localStorage) และไฟล์ amal.json ในพื้นที่ซ่อนของแอปใน Google Drive */
 
 const KEY = 'amal-data-v1';
-const APP_VERSION = '2026121703';
+const APP_VERSION = '2026123001';
 const DEFAULT_CATS = ['ละหมาด', 'ซิเกร์', 'อัลกุรอาน', 'อื่นๆ'];
 
 const $ = id => document.getElementById(id);
@@ -118,11 +118,25 @@ const firstDay = () => {
 const G_CLIENT_ID = '922844618672-onl873lknucvqdbcou5ogio3vtqm1oub.apps.googleusercontent.com';
 const G_SCOPES = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/drive.appdata';
 const G_FILE = 'amal.json';
+/* ไฟล์สรุปสำหรับวิดเจ็ต (เปิดเองในตั้งค่า): ไฟล์ข้อความธรรมดาใน Drive ที่วิดเจ็ตอ่านได้
+   ใช้สิทธิ์ drive.file = แอปเห็นเฉพาะไฟล์ที่แอปสร้างเอง ไม่เห็นไฟล์อื่นใน Drive */
+const G_WSCOPE = 'https://www.googleapis.com/auth/drive.file';
+const W_FILE = 'amal-widget.txt', W_DAYS = 35;
+const KEY_WIDGET = 'amal-widget-on';
 const KEY_GUSER = 'amal-guser', KEY_GTOKEN = 'amal-gtoken';
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
+// สรุปย้อนหลัง W_DAYS วัน: v = ยอดของแต่ละวัน เรียงจากเก่าไปใหม่ ตัวสุดท้ายคือวัน last, from = วันที่สร้างอาม้าล
+function widgetSummary() {
+  const last = todayKey(), days = Array.from({ length: W_DAYS }, (_, i) => addDays(last, i - W_DAYS + 1));
+  return { app: 'amal', v: 1, last, first: firstDay(), items: active().map(it => ({
+    name: it.name, cat: it.cat, kind: it.kind, target: it.target, unit: it.unit,
+    from: it.created ? dayKey(it.created) : '', v: days.map(d => valOf(it.id, d)) })) };
+}
+
 const gsync = {
+  widget: !!lsGet(KEY_WIDGET), wId: null, wSent: '', wState: 'idle',
   user: lsGet(KEY_GUSER), tok: lsGet(KEY_GTOKEN),
   client: null, pending: null, fileId: null,
   state: 'idle', timer: null, busy: false, again: false,
@@ -144,7 +158,7 @@ const gsync = {
         callback: r => {
           const p = this.pending; this.pending = null; if (!p) return;
           if (r.error) return p.rej(new Error(r.error));
-          this.tok = { token: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 60) * 1000 };
+          this.tok = { wide: String(r.scope || '').split(' ').includes(G_WSCOPE), token: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 60) * 1000 };
           lsSet(KEY_GTOKEN, this.tok); p.res();
         },
         error_callback: e => { const p = this.pending; this.pending = null; if (p) p.rej(new Error((e && e.type) || 'popup_closed')); },
@@ -157,7 +171,7 @@ const gsync = {
     if (!this.client) return Promise.reject(new Error('gis_not_ready'));
     return new Promise((res, rej) => {
       this.pending = { res, rej };
-      this.client.requestAccessToken({ prompt: this.user ? '' : 'consent', login_hint: this.user ? this.user.email : undefined });
+      this.client.requestAccessToken({ scope: this.widget ? G_SCOPES + ' ' + G_WSCOPE : G_SCOPES, prompt: this.user ? '' : 'consent', login_hint: this.user ? this.user.email : undefined });
     });
   },
   async signIn() {
@@ -177,7 +191,7 @@ const gsync = {
   },
   signOut() {
     if (this.tok && window.google && google.accounts) google.accounts.oauth2.revoke(this.tok.token, () => {});
-    this.user = this.tok = this.fileId = null; lsSet(KEY_GUSER, null); lsSet(KEY_GTOKEN, null);
+    this.user = this.tok = this.fileId = this.wId = null; this.wSent = ''; this.wState = 'idle'; lsSet(KEY_GUSER, null); lsSet(KEY_GTOKEN, null);
     this.state = 'idle'; renderAccount(); setStatus();
   },
   async api(url, opts = {}) {
@@ -197,18 +211,63 @@ const gsync = {
   async push(d) {
     const body0 = JSON.stringify(Object.assign({ v: 1 }, d));
     const id = await this.findFile();
-    if (id) {
-      await this.api('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media',
-        { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: body0 });
+    const r = await this.upload(id, { name: G_FILE, parents: ['appDataFolder'] }, 'application/json', body0);
+    if (!id) this.fileId = (await r.json()).id;
+  },
+  async upload(id, meta, type, text) {
+    if (id) return this.api('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media',
+      { method: 'PATCH', headers: { 'Content-Type': type }, body: text });
+    const b = 'amal' + Math.random().toString(36).slice(2);
+    return this.api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+      { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b },
+        body: '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b +
+          '\r\nContent-Type: ' + type + '\r\n\r\n' + text + '\r\n--' + b + '--' });
+  },
+  async findWidget() {
+    if (this.wId) return this.wId;
+    const q = encodeURIComponent("name='" + W_FILE + "' and trashed=false");
+    const j = await (await this.api('https://www.googleapis.com/drive/v3/files?spaces=drive&orderBy=createdTime&fields=files(id)&q=' + q)).json();
+    return this.wId = j.files && j.files[0] ? j.files[0].id : null;
+  },
+  // เขียนไฟล์วิดเจ็ตเมื่อสรุปเปลี่ยน ถ้าพลาดไม่กระทบการซิงก์หลัก
+  async pushWidget() {
+    if (!this.widget) return;
+    if (!this.tok || !this.tok.wide) { this.wState = 'need'; return; }
+    const sum = JSON.stringify(widgetSummary());
+    if (sum === this.wSent) return;
+    const text = JSON.stringify(Object.assign({ at: new Date().toISOString() }, JSON.parse(sum)));
+    try {
+      const id = await this.findWidget();
+      try { await this.sendWidget(id, text); } catch (e) {
+        if (e.message !== 'drive_404') throw e;   // ไฟล์ถูกลบไปแล้ว สร้างใหม่
+        this.wId = null; await this.sendWidget(null, text);
+      }
+      this.wSent = sum; this.wState = 'ok';
+    } catch (e) { if (e.message === 'need_login') throw e; this.wState = 'error'; }
+  },
+  async sendWidget(id, text) {
+    const r = await this.upload(id, { name: W_FILE, mimeType: 'text/plain' }, 'text/plain; charset=UTF-8', text);
+    if (!id) this.wId = (await r.json()).id;
+  },
+  async setWidget(on) {
+    this.wSent = '';
+    if (on) {
+      this.widget = true;
+      try {
+        if (!this.hasToken() || !this.tok.wide) await this.login();
+        if (!this.tok.wide) throw new Error('no_scope');
+      } catch (e) {
+        this.widget = false; toast(e.message === 'no_scope' ? 'ยังไม่ได้ติ๊กอนุญาตให้สร้างไฟล์ใน Drive' : 'ยังไม่ได้เปิด ลองอีกครั้ง');
+        renderAccount(); return;
+      }
+      lsSet(KEY_WIDGET, true); await this.sync();
     } else {
-      const b = 'amal' + Math.random().toString(36).slice(2);
-      const body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
-        JSON.stringify({ name: G_FILE, parents: ['appDataFolder'] }) + '\r\n--' + b +
-        '\r\nContent-Type: application/json\r\n\r\n' + body0 + '\r\n--' + b + '--';
-      const j = await (await this.api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
-        { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body })).json();
-      this.fileId = j.id;
+      this.widget = false; this.wState = 'idle'; lsSet(KEY_WIDGET, null);
+      try { if (this.tok && this.tok.wide) { const id = await this.findWidget(); if (id) await this.api('https://www.googleapis.com/drive/v3/files/' + id, { method: 'DELETE' }); } }
+      catch (e) { toast('ปิดแล้ว แต่ลบไฟล์ ' + W_FILE + ' ใน Drive ไม่ได้'); }
+      this.wId = null;
     }
+    renderAccount();
   },
   // ดึงของใน Drive มารวมกับในเครื่อง แล้วส่งกลับถ้าในเครื่องมีของที่ Drive ยังไม่มี
   async sync() {
@@ -224,11 +283,12 @@ const gsync = {
       const merged = remote ? merge(data, remote) : data;
       if (!sameData(merged, data)) { data = merged; persist(); refreshView(); }
       if (!remote || !sameData(merged, remote)) await this.push(merged);
+      await this.pushWidget();
       this.state = 'ok';
     } catch (e) {
       this.state = e.message === 'need_login' ? 'need' : 'error';
     }
-    this.busy = false; setStatus();
+    this.busy = false; setStatus(); renderAccount();
     if (this.again) { this.again = false; this.queue(); }
   },
   queue() {
@@ -243,6 +303,9 @@ function renderAccount() {
   $('gSignedOut').hidden = !!gsync.user;
   $('gSignedIn').hidden = !gsync.user;
   if (gsync.user) $('gEmail').textContent = gsync.user.email || 'บัญชี Google';
+  $('optWidget').checked = gsync.widget;
+  $('wNote').textContent = !gsync.widget ? 'สร้างไฟล์ ' + W_FILE + ' ใน Drive ของคุณ ให้วิดเจ็ตอ่านไปวาดกราฟ'
+    : { ok: '✓ อัปเดตไฟล์ ' + W_FILE + ' แล้ว', need: 'ต้องอนุญาตอีกครั้ง: ปิดแล้วเปิดสวิตช์นี้ใหม่', error: 'เขียนไฟล์ไม่สำเร็จ กดซิงก์ตอนนี้เพื่อลองใหม่' }[gsync.wState] || 'จะอัปเดตไฟล์ ' + W_FILE + ' เมื่อซิงก์';
 }
 function setStatus() {
   const el = $('syncNote');
@@ -840,6 +903,7 @@ $('btnImport').onclick = async () => {
 };
 $('btnGSignIn').onclick = () => gsync.signIn();
 $('btnGSync').onclick = () => gsync.hasToken() ? gsync.sync() : gsync.signIn();
+$('optWidget').onchange = e => gsync.setWidget(e.target.checked);
 $('btnGSignOut').onclick = async () => {
   if (await ask({ title: 'ออกจากระบบ Google?', text: 'ข้อมูลในเครื่องนี้ยังอยู่ ข้อมูลใน Drive ก็ยังอยู่', ok: 'ออกจากระบบ', danger: true })) gsync.signOut();
 };
